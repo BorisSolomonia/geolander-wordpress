@@ -25,16 +25,30 @@ try {
 	$check( str_contains( $links['glc-settings'], 'page=rank-math-options-general' ), true, 'Settings button targets the authorized configuration page' );
 	$check( GLC_Plugin_Management::rank_math_settings_link( $links ), $links, 'Settings link is not duplicated' );
 	$test_caps = [ 'rank_math_general' => true ];
-	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), false, 'Content access alone cannot open the setup gate' );
+	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), true, 'Admin bootstrap is independent of early authentication timing' );
 	$check( GLC_Plugin_Management::rank_math_settings_link( [] ), [], 'Content access alone gains no settings link' );
 	$test_caps = [ 'glc_manage_plugins' => true ];
-	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), false, 'Plugin installation alone cannot grant SEO configuration' );
+	$check( GLC_Plugin_Management::rank_math_settings_link( [] ), [], 'Plugin installation alone cannot grant SEO configuration' );
 	$test_caps = [ 'manage_options' => true, 'rank_math_general' => true ];
 	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), true, 'Owner settings access works' );
+	$test_admin = false;
+	$_SERVER['REQUEST_URI'] = '/wp-json/rankmath/v1/updateSettings';
+	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), true, 'Rank Math REST configuration services initialize' );
+	$_SERVER['REQUEST_URI'] = '/ka/wp-json/rankmath/v1/getSettings';
+	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), true, 'Localized Rank Math REST services initialize' );
+	foreach ( [ '/fleet/', '/wp-json/geolander/v1/quote', '/wp-json/rankmath/v10/settings' ] as $path ) {
+		$_SERVER['REQUEST_URI'] = $path;
+		$check( GLC_Plugin_Management::rank_math_admin_registration( false ), false, 'Unrelated request keeps public SEO isolated: ' . $path );
+	}
+	$_GET['rest_route'] = '/rankmath/v1/updateSettings';
+	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), true, 'Plain-permalink Rank Math REST route initializes' );
+	unset( $_GET['rest_route'] );
+	$test_admin = true;
 	putenv( 'GLC_ALLOW_PLUGIN_MANAGEMENT=0' );
 	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), false, 'Host opt-out is respected' );
 	$check( GLC_Plugin_Management::rank_math_admin_registration( 'prior-filter' ), 'prior-filter', 'Other filter results remain intact' );
 } finally {
+	unset( $_SERVER['REQUEST_URI'], $_GET['rest_route'] );
 	putenv( false === $original ? 'GLC_ALLOW_PLUGIN_MANAGEMENT' : 'GLC_ALLOW_PLUGIN_MANAGEMENT=' . $original );
 }
 echo "PASS Rank Math admin-only signup compatibility and frontend SEO isolation\n";

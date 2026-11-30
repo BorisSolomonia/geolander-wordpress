@@ -8,13 +8,17 @@ class GLC_Plugin_Management {
 	private const CAPS = [ 'install_plugins', 'upload_plugins', 'activate_plugins', 'update_plugins', 'delete_plugins' ];
 	private const CONTEXTS = [ 'capability_install_plugins', 'capability_update_plugins', 'capability_delete_plugins' ];
 
+	/** Rank Math initializes while plugin files load, before plugins_loaded. */
+	public static function bootstrap(): void {
+		add_filter( 'pre_option_rank_math_registration_skip', [ __CLASS__, 'rank_math_admin_registration' ] );
+	}
+
 	public static function init(): void {
 		add_filter( 'user_has_cap', [ __CLASS__, 'capabilities' ], 20, 4 );
 		add_filter( 'file_mod_allowed', [ __CLASS__, 'file_modifications' ], 20, 2 );
 		add_filter( 'filesystem_method', [ __CLASS__, 'filesystem_method' ], 20 );
 		add_filter( 'map_meta_cap', [ __CLASS__, 'map_capabilities' ], 20, 4 );
 		add_filter( 'upgrader_pre_install', [ __CLASS__, 'protect_core_update' ], 20, 2 );
-		add_filter( 'pre_option_rank_math_registration_skip', [ __CLASS__, 'rank_math_admin_registration' ] );
 		add_filter( 'plugin_action_links_seo-by-rank-math/rank-math.php', [ __CLASS__, 'rank_math_settings_link' ] );
 	}
 
@@ -22,9 +26,13 @@ class GLC_Plugin_Management {
 		return '1' === getenv( 'GLC_ALLOW_PLUGIN_MANAGEMENT' );
 	}
 
-	/** Open Rank Math's optional signup gate for authorized settings requests only. */
+	/** Bootstrap configuration services; WordPress/Rank Math still authorize each action. */
 	public static function rank_math_admin_registration( $pre ) {
-		if ( self::rank_math_settings_access() ) {
+		$path  = (string) parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH );
+		$route = $_GET['rest_route'] ?? '';
+		$rest  = preg_match( '~^/(?:[a-z]{2}/)?wp-json/rankmath/v1(?:/|$)~', $path )
+			|| ( is_string( $route ) && preg_match( '~^/rankmath/v1(?:/|$)~', $route ) );
+		if ( self::enabled() && ( is_admin() || $rest ) ) {
 			return true;
 		}
 		// Persisting this flag would also activate Rank Math's public SEO renderer.
