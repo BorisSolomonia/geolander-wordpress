@@ -11,6 +11,21 @@ class GLC_Plugin_Management {
 	/** Rank Math initializes while plugin files load, before plugins_loaded. */
 	public static function bootstrap(): void {
 		add_filter( 'pre_option_rank_math_registration_skip', [ __CLASS__, 'rank_math_admin_registration' ] );
+		add_filter( 'rewrite_rules_array', [ __CLASS__, 'preserve_core_sitemaps' ], PHP_INT_MAX );
+	}
+
+	/** Rank Math's broad *-sitemap route must not shadow WordPress's index route. */
+	public static function preserve_core_sitemaps( array $rules ): array {
+		if ( ! self::enabled() ) {
+			return $rules;
+		}
+		$core = [];
+		foreach ( $rules as $pattern => $query ) {
+			if ( str_starts_with( $pattern, '^wp-sitemap' ) ) {
+				$core[ $pattern ] = $query;
+			}
+		}
+		return $core + $rules;
 	}
 
 	public static function init(): void {

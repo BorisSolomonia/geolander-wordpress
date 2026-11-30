@@ -43,9 +43,15 @@ try {
 	$_GET['rest_route'] = '/rankmath/v1/updateSettings';
 	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), true, 'Plain-permalink Rank Math REST route initializes' );
 	unset( $_GET['rest_route'] );
+	$rules = [ '([^/]+?)-sitemap([0-9]+)?\\.xml$' => 'index.php?sitemap=$matches[1]', '^wp-sitemap\\.xml$' => 'index.php?sitemap=index', 'fleet/(.+)' => 'index.php?car=$matches[1]' ];
+	$ordered = GLC_Plugin_Management::preserve_core_sitemaps( $rules );
+	$check( array_key_first( $ordered ), '^wp-sitemap\\.xml$', 'Core sitemap route precedes the broad Rank Math route' );
+	$check( count( $ordered ), count( $rules ), 'Every rewrite rule is retained' );
+	foreach ( $rules as $key => $value ) { $check( $ordered[ $key ], $value, 'Rewrite targets are preserved' ); }
 	$test_admin = true;
 	putenv( 'GLC_ALLOW_PLUGIN_MANAGEMENT=0' );
 	$check( GLC_Plugin_Management::rank_math_admin_registration( false ), false, 'Host opt-out is respected' );
+	$check( GLC_Plugin_Management::preserve_core_sitemaps( $rules ), $rules, 'Host opt-out leaves rewrites untouched' );
 	$check( GLC_Plugin_Management::rank_math_admin_registration( 'prior-filter' ), 'prior-filter', 'Other filter results remain intact' );
 } finally {
 	unset( $_SERVER['REQUEST_URI'], $_GET['rest_route'] );
