@@ -14,10 +14,40 @@ class GLC_Plugin_Management {
 		add_filter( 'filesystem_method', [ __CLASS__, 'filesystem_method' ], 20 );
 		add_filter( 'map_meta_cap', [ __CLASS__, 'map_capabilities' ], 20, 4 );
 		add_filter( 'upgrader_pre_install', [ __CLASS__, 'protect_core_update' ], 20, 2 );
+		add_filter( 'pre_option_rank_math_registration_skip', [ __CLASS__, 'rank_math_admin_registration' ] );
+		add_filter( 'plugin_action_links_seo-by-rank-math/rank-math.php', [ __CLASS__, 'rank_math_settings_link' ] );
 	}
 
 	private static function enabled(): bool {
 		return '1' === getenv( 'GLC_ALLOW_PLUGIN_MANAGEMENT' );
+	}
+
+	/** Open Rank Math's optional signup gate for authorized settings requests only. */
+	public static function rank_math_admin_registration( $pre ) {
+		if ( self::rank_math_settings_access() ) {
+			return true;
+		}
+		// Persisting this flag would also activate Rank Math's public SEO renderer.
+		return $pre;
+	}
+
+	private static function rank_math_settings_access(): bool {
+		return self::enabled() && is_admin() && current_user_can( 'rank_math_general' )
+			&& ( current_user_can( self::CAP ) || current_user_can( 'manage_options' ) );
+	}
+
+	/** Give the plugin installer an explicit entry into Rank Math's settings. */
+	public static function rank_math_settings_link( array $links ): array {
+		if ( ! self::rank_math_settings_access() ) {
+			return $links;
+		}
+		foreach ( $links as $link ) {
+			if ( str_contains( (string) $link, 'page=rank-math-options-general' ) ) {
+				return $links;
+			}
+		}
+		$links['glc-settings'] = '<a href="' . esc_url( admin_url( 'admin.php?page=rank-math-options-general' ) ) . '">' . esc_html__( 'Settings' ) . '</a>';
+		return $links;
 	}
 
 	private static function trusted( array $caps ): bool {
