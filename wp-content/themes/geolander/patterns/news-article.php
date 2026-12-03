@@ -3,46 +3,50 @@
  * Title: News Article
  * Slug: geolander/news-article
  * Inserter: no
- *
- * The article body, then the event apparatus. Order is deliberate: the answer
- * summary and verified facts come FIRST, above the prose, because that is what a
- * reader arriving from a search for "when is the concert" actually needs, and it
- * is the block an answer engine lifts. The rental angle comes after the useful
- * part, never before it.
  */
-$glc_id = get_the_ID();
+$glc_id = get_queried_object_id();
+$glc_article = glc_blog_content( $glc_id );
+$glc_related = glc_blog_posts( 3, [ $glc_id ] );
 ?>
-<main style="padding-bottom:var(--wp--preset--spacing--60);">
-	<?php if ( has_post_thumbnail( $glc_id ) ) : ?>
-	<div style="position:relative;max-height:48vh;overflow:clip;isolation:isolate;">
-		<?php the_post_thumbnail( 'glc-hero', [ 'style' => 'width:100%;height:100%;object-fit:cover;display:block;max-height:48vh;', 'fetchpriority' => 'high' ] ); ?>
-		<div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(20, 36, 32,0.2), rgba(20, 36, 32,0.75) 90%);"></div>
-	</div>
-	<?php endif; ?>
-
-	<article style="width:min(100% - 2.5rem, 760px);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:1.4rem;margin-top:<?php echo has_post_thumbnail( $glc_id ) ? '-4rem' : 'var(--wp--preset--spacing--50)'; ?>;position:relative;">
-		<nav aria-label="breadcrumb" style="font-size:0.8rem;color:var(--glc-stone);">
-			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" style="text-decoration:none;"><?php echo esc_html( glc_t( 'nav_home' ) ); ?></a>
-			<span> / </span>
-			<a href="<?php echo esc_url( get_post_type_archive_link( GLC_News::POST_TYPE ) ); ?>" style="text-decoration:none;"><?php echo esc_html( glc_t( 'nav_news' ) ); ?></a>
-		</nav>
-
-		<h1 style="margin:0;font-size:var(--wp--preset--font-size--xx-large);"><?php echo esc_html( GLC_Content::title( $glc_id ) ); ?></h1>
-
-		<p style="margin:0;font-size:0.85rem;color:var(--glc-stone);">
-			<?php
-			printf(
-				/* translators: %s: publication date */
-				esc_html( glc_t( 'news_published' ) ),
-				esc_html( get_the_date( '', $glc_id ) )
-			);
-			?>
-		</p>
-
-		<?php echo GLC_News::render_article(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — every field is escaped at source. ?>
-
-		<div style="line-height:1.8;color:color-mix(in srgb, var(--glc-glacier) 88%, transparent);">
-			<?php echo wp_kses_post( GLC_Content::body( $glc_id ) ); ?>
+<main class="glc-blog-article">
+	<article>
+		<header class="glc-blog-article-head">
+			<nav class="glc-blog-breadcrumb" aria-label="<?php echo esc_attr( glc_t( 'nav_blog' ) ); ?>"><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html( glc_t( 'nav_home' ) ); ?></a><span aria-hidden="true"> / </span><a href="<?php echo esc_url( home_url( '/blog/' ) ); ?>"><?php echo esc_html( glc_t( 'nav_blog' ) ); ?></a></nav>
+			<p class="glc-label"><?php echo esc_html( glc_t( 'blog_kicker' ) ); ?></p>
+			<h1><?php echo esc_html( GLC_Content::title( $glc_id ) ); ?></h1>
+			<p class="glc-blog-dateline"><time datetime="<?php echo esc_attr( get_the_date( 'c', $glc_id ) ); ?>"><?php echo esc_html( sprintf( glc_t( 'news_published' ), get_the_date( '', $glc_id ) ) ); ?></time></p>
+		</header>
+		<?php if ( has_post_thumbnail( $glc_id ) ) : ?>
+		<figure class="glc-blog-hero"><?php echo get_the_post_thumbnail( $glc_id, 'glc-hero', [ 'fetchpriority' => 'high', 'loading' => 'eager', 'sizes' => '(max-width: 1120px) 100vw, 1120px' ] ); ?></figure>
+		<?php endif; ?>
+		<div class="glc-blog-paper<?php echo count( $glc_article['toc'] ) >= 3 ? ' glc-blog-paper--with-toc' : ''; ?>">
+			<?php if ( count( $glc_article['toc'] ) >= 3 ) : ?>
+			<aside class="glc-blog-toc">
+				<details open>
+					<summary><?php echo esc_html( glc_t( 'blog_contents' ) ); ?></summary>
+					<nav aria-label="<?php echo esc_attr( glc_t( 'blog_contents' ) ); ?>"><ol>
+						<?php foreach ( $glc_article['toc'] as $glc_heading ) : ?>
+						<li<?php echo 3 === $glc_heading['level'] ? ' class="glc-blog-toc-sub"' : ''; ?>><a href="#<?php echo esc_attr( $glc_heading['id'] ); ?>"><?php echo esc_html( $glc_heading['label'] ); ?></a></li>
+						<?php endforeach; ?>
+					</ol></nav>
+				</details>
+			</aside>
+			<?php endif; ?>
+			<div class="glc-blog-prose" lang="<?php echo esc_attr( trim( (string) get_post_meta( $glc_id, 'glc_body_' . GLC_I18n::locale(), true ) ) ? GLC_I18n::locale() : 'en' ); ?>">
+				<?php echo GLC_News::render_article( [ 'part' => 'lead' ] ); // Escaped verified metadata. ?>
+				<?php echo $glc_article['html']; // WordPress the_content pipeline, as in core's post-content block. ?>
+				<?php echo GLC_News::render_article( [ 'part' => 'tail' ] ); ?>
+				<nav class="glc-blog-article-footer" aria-label="<?php echo esc_attr( glc_t( 'blog_back' ) ); ?>">
+					<a href="<?php echo esc_url( home_url( '/blog/' ) ); ?>"><?php echo esc_html( glc_t( 'blog_back' ) ); ?></a>
+					<a href="<?php echo esc_url( home_url( '/fleet/' ) ); ?>"><?php echo esc_html( glc_t( 'nav_fleet' ) ); ?> <span aria-hidden="true">↗</span></a>
+				</nav>
+			</div>
 		</div>
 	</article>
+	<?php if ( $glc_related ) : ?>
+	<section class="glc-blog-related" aria-labelledby="glc-blog-related-title">
+		<div class="glc-blog-section-head"><h2 id="glc-blog-related-title"><?php echo esc_html( glc_t( 'blog_related' ) ); ?></h2><a class="glc-blog-all" href="<?php echo esc_url( home_url( '/blog/' ) ); ?>"><?php echo esc_html( glc_t( 'blog_all' ) ); ?> <span aria-hidden="true">↗</span></a></div>
+		<?php echo glc_blog_cards( $glc_related ); ?>
+	</section>
+	<?php endif; ?>
 </main>

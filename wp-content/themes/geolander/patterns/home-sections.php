@@ -106,6 +106,21 @@
 		<?php echo do_blocks( '<!-- wp:geolander/faq-list /-->' ); ?>
 	</section>
 
+	<?php $glc_latest = glc_blog_posts( 3 ); ?>
+	<?php if ( $glc_latest ) : ?>
+	<section class="glc-blog-home" aria-labelledby="glc-blog-home-title">
+		<div class="glc-blog-section-head">
+			<div>
+				<p class="glc-label"><?php echo esc_html( glc_t( 'nav_blog' ) ); ?></p>
+				<h2 id="glc-blog-home-title"><?php echo esc_html( glc_t( 'blog_latest' ) ); ?></h2>
+				<p class="glc-blog-intro"><?php echo esc_html( glc_t( 'blog_home_intro' ) ); ?></p>
+			</div>
+			<a class="glc-blog-all" href="<?php echo esc_url( home_url( '/blog/' ) ); ?>"><?php echo esc_html( glc_t( 'blog_all' ) ); ?> <span aria-hidden="true">↗</span></a>
+		</div>
+		<?php echo glc_blog_cards( $glc_latest ); // Escaped in the card renderer. ?>
+	</section>
+	<?php endif; ?>
+
 	<section class="glc-cta glc-reveal">
 		<picture>
 			<source srcset="<?php echo esc_url( get_theme_file_uri( 'assets/img/cta-bg.webp' ) ); ?>" type="image/webp" />

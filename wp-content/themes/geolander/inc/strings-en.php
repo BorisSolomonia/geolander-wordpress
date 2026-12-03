@@ -335,4 +335,20 @@ return [
 	'review_saved' => 'Note saved. Thank you.',
 	'review_error' => 'Could not save the note. Please try again.',
 	'design_controls_heading' => 'Theme colours',
+
+	// Blog hub and article navigation.
+	'blog_kicker' => 'THE GEORGIA JOURNAL',
+	'blog_title' => 'Georgia travel & driving journal',
+	'blog_intro' => 'Road trips, driving advice and stories to help you plan your time in Georgia. Start with a story, then find your own route.',
+	'blog_home_intro' => 'A little local knowledge for the road ahead. Driving advice, trip ideas and stories from Georgia.',
+	'blog_latest' => 'Latest from the journal',
+	'blog_all' => 'Explore the blog',
+	'blog_read' => 'Read the story',
+	'blog_contents' => 'In this article',
+	'blog_back' => 'Back to the blog',
+	'blog_related' => 'More to explore',
+	'blog_empty' => 'New stories will appear here when published.',
+	'blog_previous' => 'Previous',
+	'blog_next' => 'Next',
+	'blog_pages' => 'Blog pages',
 ];

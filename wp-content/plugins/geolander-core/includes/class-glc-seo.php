@@ -114,6 +114,8 @@ class GLC_SEO {
 					? sprintf( '4x4 Car Rental Fleet in Tbilisi from $%d/day', $floor )
 					: '4x4 Car Rental Fleet in Tbilisi, Georgia' )
 				: glc_ui( 'fleet_title' ) . ' — ' . glc_ui( 'fleet_subtitle' );
+		} elseif ( is_post_type_archive( 'glc_news' ) ) {
+			$parts['title'] = glc_ui( 'blog_title' );
 		} elseif ( is_post_type_archive( 'place' ) ) {
 			// Was hard-coded "36 Destinations" — silently false the moment a place
 			// is added or removed.
@@ -325,6 +327,8 @@ class GLC_SEO {
 					)
 					: sprintf( '%s. %s', sprintf( glc_ui( 'place_driving_title' ), get_the_title( $post ) ), $text );
 			}
+		} elseif ( is_post_type_archive( 'glc_news' ) ) {
+			$text = glc_ui( 'blog_intro' );
 		} elseif ( is_post_type_archive( 'car' ) ) {
 			$text = glc_ui( 'fleet_title' ) . ' — ' . glc_ui( 'fleet_subtitle' ) . ' ' . glc_ui( 'trust_insurance' ) . ', ' . glc_ui( 'trust_deposit' ) . '.';
 		} elseif ( is_post_type_archive( 'place' ) ) {
@@ -348,7 +352,7 @@ class GLC_SEO {
 		// Clean, canonical og:url — never echo tracking params (fbclid/utm/…).
 		$url         = is_singular()
 			? get_permalink()
-			: ( is_post_type_archive() ? get_post_type_archive_link( get_post_type() ) : home_url( '/' ) );
+			: ( is_post_type_archive( 'glc_news' ) ? home_url( '/blog/' ) : ( is_post_type_archive() ? get_post_type_archive_link( get_post_type() ) : home_url( '/' ) ) );
 		if ( is_post_type_archive() && is_paged() ) {
 			$url = strtok( get_pagenum_link( (int) get_query_var( 'paged' ), false ), '?' );
 		}
@@ -364,7 +368,7 @@ class GLC_SEO {
 		printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $description ) );
 		$og_type = is_singular( 'car' )
 			? 'product'
-			: ( is_singular( 'glc_news' ) || ( is_singular() && get_post_meta( get_queried_object_id(), 'glc_guide_route', true ) ) ? 'article' : 'website' );
+			: ( is_singular( [ 'post', 'glc_news' ] ) || ( is_singular() && get_post_meta( get_queried_object_id(), 'glc_guide_route', true ) ) ? 'article' : 'website' );
 		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( $og_type ) );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
 		printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $description ) );

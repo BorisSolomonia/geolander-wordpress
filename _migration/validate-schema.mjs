@@ -790,12 +790,12 @@ try {
 	const blog = await fetch(`${BASE}/blog/`);
 	const html = await blog.text();
 	const noindexed = /<meta name=['"]robots['"] content=['"][^'"]*noindex/i.test(html);
-	const empty = /glc-news-empty/.test(html);
+	const empty = /glc-news-empty|glc-blog-empty/.test(html);
 	// Only meaningful where the news archive actually exists. On a build without
 	// it, /blog/ is the old placeholder page and neither marker is present — the
 	// first version of this check read that as "populated" and reported two false
 	// errors against production.
-	const hasArchive = empty || /glc-news-list/.test(html);
+	const hasArchive = empty || /glc-news-list|glc-blog-hub/.test(html);
 	if (!hasArchive) { ok(); ok(); }
 	else {
 	// The two must agree: an empty archive is noindexed, a populated one is not.

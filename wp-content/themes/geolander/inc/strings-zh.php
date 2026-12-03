@@ -331,4 +331,20 @@ return [
 	'review_saved' => '备注已保存，谢谢。',
 	'review_error' => '备注未能保存，请重试。',
 	'design_controls_heading' => '主题颜色',
+
+	// Blog hub and article navigation.
+	'blog_kicker' => '格鲁吉亚旅行手记',
+	'blog_title' => '格鲁吉亚旅行与自驾手记',
+	'blog_intro' => '自驾路线、驾驶建议和旅行故事，助你规划格鲁吉亚之旅。从一个故事开始，找到自己的路线。',
+	'blog_home_intro' => '为接下来的旅程准备一些当地知识：驾驶建议、旅行灵感和格鲁吉亚故事。',
+	'blog_latest' => '最新文章',
+	'blog_all' => '浏览博客',
+	'blog_read' => '阅读文章',
+	'blog_contents' => '本文目录',
+	'blog_back' => '返回博客',
+	'blog_related' => '更多精彩内容',
+	'blog_empty' => '新文章发布后将在这里显示。',
+	'blog_previous' => '上一页',
+	'blog_next' => '下一页',
+	'blog_pages' => '博客分页',
 ];

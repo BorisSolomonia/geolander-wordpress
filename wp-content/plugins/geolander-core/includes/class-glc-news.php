@@ -78,6 +78,32 @@ class GLC_News {
 		add_action( 'admin_notices', [ __CLASS__, 'pending_offer_notice' ] );
 		add_action( 'wp_head', [ __CLASS__, 'schema' ], 6 );
 		add_filter( 'wp_robots', [ __CLASS__, 'robots' ] );
+		add_action( 'pre_get_posts', [ __CLASS__, 'blog_query' ] );
+		add_filter( 'archive_template_hierarchy', [ __CLASS__, 'blog_template' ] );
+	}
+
+	/** Core omits archive-{type} when a query contains more than one type. */
+	public static function blog_template( array $templates ): array {
+		if ( is_post_type_archive( self::POST_TYPE ) ) {
+			array_unshift( $templates, 'archive-' . self::POST_TYPE . '.php' );
+		}
+		return array_values( array_unique( $templates ) );
+	}
+
+	/** One public hub for ordinary editor posts and the existing event articles.
+	 * Keep each type's permalinks: moving published posts would discard URL history.
+	 */
+	public static function blog_query( WP_Query $query ): void {
+		if ( is_admin() || ! $query->is_main_query() || ! $query->is_post_type_archive( self::POST_TYPE ) ) {
+			return;
+		}
+		// WordPress uses the first type to identify the archive and its template.
+		$query->set( 'post_type', [ self::POST_TYPE, 'post' ] );
+		$query->set( 'post_status', 'publish' );
+		$query->set( 'has_password', false );
+		$query->set( 'posts_per_page', 9 );
+		$query->set( 'ignore_sticky_posts', true );
+		$query->set( 'orderby', [ 'date' => 'DESC', 'ID' => 'DESC' ] );
 	}
 
 	public static function register(): void {
@@ -290,7 +316,8 @@ class GLC_News {
 	}
 
 	public static function robots( array $robots ): array {
-		if ( is_post_type_archive( self::POST_TYPE ) && 0 === self::published_count() ) {
+		global $wp_query;
+		if ( is_post_type_archive( self::POST_TYPE ) && 0 === (int) $wp_query->found_posts ) {
 			$robots['noindex'] = true;
 			$robots['follow']  = true;
 			unset( $robots['index'] );
@@ -314,7 +341,8 @@ class GLC_News {
 	 * own offer is never marked up as an event offer.
 	 */
 	public static function schema(): void {
-		if ( ! is_singular( self::POST_TYPE ) ) { return; }
+		if ( ! is_singular( [ 'post', self::POST_TYPE ] ) ) { return; }
+		if ( post_password_required() ) { return; }
 		$id   = get_queried_object_id();
 		$post = get_post( $id );
 		if ( ! $post ) { return; }
@@ -346,7 +374,7 @@ class GLC_News {
 			'@type'           => 'BreadcrumbList',
 			'itemListElement' => [
 				[ '@type' => 'ListItem', 'position' => 1, 'name' => get_bloginfo( 'name' ), 'item' => home_url( '/' ) ],
-				[ '@type' => 'ListItem', 'position' => 2, 'name' => __( 'News & Events', 'geolander' ), 'item' => get_post_type_archive_link( self::POST_TYPE ) ],
+				[ '@type' => 'ListItem', 'position' => 2, 'name' => function_exists( 'glc_t' ) ? glc_t( 'nav_blog' ) : __( 'Blog', 'geolander' ), 'item' => get_post_type_archive_link( self::POST_TYPE ) ],
 				[ '@type' => 'ListItem', 'position' => 3, 'name' => wp_strip_all_tags( get_the_title( $post ) ) ],
 			],
 		];
@@ -420,8 +448,9 @@ class GLC_News {
 		return $ts ? date_i18n( (string) get_option( 'date_format' ), $ts ) : $iso;
 	}
 
-	public static function render_article(): string {
+	public static function render_article( array $attributes = [] ): string {
 		if ( ! is_singular( self::POST_TYPE ) ) { return ''; }
+		if ( post_password_required() ) { return ''; }
 		$id  = get_queried_object_id();
 		$out = '';
 
@@ -466,6 +495,12 @@ class GLC_News {
 			}
 			$out .= '</aside>';
 		}
+
+		// The article template puts facts before the body, and supporting material
+		// after it. Existing news-article blocks still render everything by default.
+		$part = $attributes['part'] ?? 'all';
+		if ( 'lead' === $part ) { return $out; }
+		if ( 'tail' === $part ) { $out = ''; }
 
 		// 4 · Q&A. Readable text, deliberately no FAQPage markup — see the manual.
 		$faq = self::faq( $id );

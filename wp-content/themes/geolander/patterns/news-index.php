@@ -5,13 +5,26 @@
  * Inserter: no
  */
 ?>
-<main style="padding-bottom:var(--wp--preset--spacing--60);">
-	<div style="width:min(100% - 2.5rem, 760px);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:1.4rem;margin-top:var(--wp--preset--spacing--50);">
-		<nav aria-label="breadcrumb" style="font-size:0.8rem;color:var(--glc-stone);">
-			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" style="text-decoration:none;"><?php echo esc_html( glc_t( 'nav_home' ) ); ?></a>
-		</nav>
-		<h1 style="margin:0;font-size:var(--wp--preset--font-size--xx-large);"><?php echo esc_html( glc_t( 'news_index_title' ) ); ?></h1>
-		<p style="line-height:1.8;color:color-mix(in srgb, var(--glc-glacier) 88%, transparent);"><?php echo esc_html( glc_t( 'news_index_intro' ) ); ?></p>
-		<?php echo GLC_News::render_list( [ 'count' => 30 ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — escaped at source. ?>
-	</div>
+<main class="glc-blog-hub">
+	<header class="glc-blog-hub-head">
+		<nav class="glc-blog-breadcrumb" aria-label="<?php echo esc_attr( glc_t( 'nav_blog' ) ); ?>"><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html( glc_t( 'nav_home' ) ); ?></a><span aria-hidden="true"> / </span><span aria-current="page"><?php echo esc_html( glc_t( 'nav_blog' ) ); ?></span></nav>
+		<p class="glc-label"><?php echo esc_html( glc_t( 'blog_kicker' ) ); ?></p>
+		<h1><?php echo esc_html( glc_t( 'blog_title' ) ); ?></h1>
+		<p class="glc-blog-intro"><?php echo esc_html( glc_t( 'blog_intro' ) ); ?></p>
+	</header>
+	<section aria-labelledby="glc-blog-stories">
+		<h2 id="glc-blog-stories" class="glc-blog-list-title"><?php echo esc_html( glc_t( 'blog_latest' ) ); ?></h2>
+		<?php
+		global $wp_query;
+		if ( $wp_query->posts ) {
+			echo glc_blog_cards( $wp_query->posts, 1 === (int) max( 1, get_query_var( 'paged' ) ) );
+		} else {
+			echo '<p class="glc-blog-empty">' . esc_html( glc_t( 'blog_empty' ) ) . '</p>';
+		}
+		$glc_pagination = paginate_links( [ 'total' => $wp_query->max_num_pages, 'current' => max( 1, get_query_var( 'paged' ) ), 'type' => 'list', 'prev_text' => glc_t( 'blog_previous' ), 'next_text' => glc_t( 'blog_next' ) ] );
+		if ( $glc_pagination ) {
+			echo '<nav class="glc-blog-pagination" aria-label="' . esc_attr( glc_t( 'blog_pages' ) ) . '">' . wp_kses_post( $glc_pagination ) . '</nav>';
+		}
+		?>
+	</section>
 </main>

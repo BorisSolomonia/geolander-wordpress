@@ -23,6 +23,7 @@ $glc_nav_candidates = [
 	'/car-rental/'          => glc_t( 'nav_locations' ),
 	'/long-term-car-rental-georgia/' => glc_t( 'nav_long_term' ),
 	'/guides/'              => glc_t( 'nav_guides' ),
+	'/blog/'                => glc_t( 'nav_blog' ),
 	'/trust/'               => glc_t( 'nav_trust' ),
 	'/places/'              => glc_t( 'nav_places' ),
 	'/contact/'             => glc_t( 'nav_contact' ),
@@ -31,7 +32,7 @@ $glc_nav_candidates = [
 $glc_nav = [];
 foreach ( $glc_nav_candidates as $glc_path => $glc_label ) {
 	// /fleet/ and /places/ are CPT archives, not pages — always present.
-	$glc_always = in_array( $glc_path, [ '/fleet/', '/places/' ], true );
+	$glc_always = in_array( $glc_path, [ '/fleet/', '/places/', '/blog/' ], true );
 	$glc_page   = get_page_by_path( trim( $glc_path, '/' ) );
 	if ( $glc_always || ( $glc_page instanceof WP_Post && 'publish' === $glc_page->post_status ) ) {
 		$glc_nav[ home_url( $glc_path ) ] = $glc_label;

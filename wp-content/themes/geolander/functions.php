@@ -5,6 +5,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once get_theme_file_path( 'inc/blog.php' );
+
 add_action( 'after_setup_theme', function () {
 	add_theme_support( 'editor-styles' );
 	add_editor_style( 'assets/css/main.css' );
@@ -28,6 +30,9 @@ add_action( 'wp_enqueue_scripts', function () {
 		$ver,
 		[ 'strategy' => 'defer' ]
 	);
+	if ( is_front_page() || is_post_type_archive( 'glc_news' ) || is_singular( [ 'post', 'glc_news' ] ) ) {
+		wp_enqueue_style( 'geolander-blog', get_theme_file_uri( 'assets/css/blog.css' ), [ 'geolander-main' ], $ver );
+	}
 } );
 
 /**

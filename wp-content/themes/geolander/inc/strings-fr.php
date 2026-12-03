@@ -331,4 +331,20 @@ return [
 	'review_saved' => 'Note enregistrée. Merci.',
 	'review_error' => 'Impossible d\'enregistrer la note. Réessayez.',
 	'design_controls_heading' => 'Couleurs du thème',
+
+	// Blog hub and article navigation.
+	'blog_kicker' => 'LE CARNET DE GÉORGIE',
+	'blog_title' => 'Voyages et conduite en Géorgie',
+	'blog_intro' => 'Itinéraires, conseils de conduite et récits pour préparer votre séjour en Géorgie. Commencez par une histoire, puis trouvez votre propre route.',
+	'blog_home_intro' => 'Quelques conseils locaux pour la route : conduite, idées de voyage et récits de Géorgie.',
+	'blog_latest' => 'Les derniers articles',
+	'blog_all' => 'Explorer le blog',
+	'blog_read' => 'Lire l’article',
+	'blog_contents' => 'Dans cet article',
+	'blog_back' => 'Retour au blog',
+	'blog_related' => 'À découvrir aussi',
+	'blog_empty' => 'Les nouveaux articles apparaîtront ici après leur publication.',
+	'blog_previous' => 'Précédent',
+	'blog_next' => 'Suivant',
+	'blog_pages' => 'Pages du blog',
 ];

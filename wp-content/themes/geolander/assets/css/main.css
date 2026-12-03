@@ -169,7 +169,7 @@ h1, h2, h3 { text-wrap: balance; }
 	gap: 1.25rem;
 	padding-block: 0.7rem;
 }
-.glc-nav { display: flex; gap: 1.15rem; flex-wrap: nowrap; }
+.glc-nav { display: flex; gap: 0.55rem 1rem; flex-wrap: wrap; min-width: 0; }
 .glc-nav a {
 	font-feature-settings: "case";
 	text-transform: uppercase;

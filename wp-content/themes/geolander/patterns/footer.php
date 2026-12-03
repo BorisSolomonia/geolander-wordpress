@@ -8,6 +8,7 @@ $glc_nav = [
 	home_url( '/' )             => glc_t( 'nav_home' ),
 	home_url( '/fleet/' )       => glc_t( 'nav_fleet' ),
 	home_url( '/places/' )      => glc_t( 'nav_places' ),
+	home_url( '/blog/' )        => glc_t( 'nav_blog' ),
 	home_url( '/travel-info/' ) => glc_t( 'nav_travel_info' ),
 	home_url( '/music/' )       => glc_t( 'nav_music' ),
 	home_url( '/terms/' )       => glc_t( 'nav_terms' ),

@@ -30,7 +30,7 @@ function is_paged() { return ! empty( $GLOBALS['context']['paged'] ); }
 function is_404() { return ! empty( $GLOBALS['context']['404'] ); }
 function is_front_page() { return ! empty( $GLOBALS['context']['front'] ); }
 function is_singular( $type = null ) { return false; }
-function is_post_type_archive( $type = null ) { return ! empty( $GLOBALS['context']['archive'] ); }
+function is_post_type_archive( $type = null ) { return ! empty( $GLOBALS['context']['archive'] ) && ( null === $type || in_array( $GLOBALS['context']['archive_type'] ?? 'car', (array) $type, true ) ); }
 function get_post_type() { return 'car'; }
 function get_post_type_archive_link( $type ) { return home_url( '/fleet/' ); }
 function get_pagenum_link( $page, $escape = true ) { return home_url( '/fleet/page/' . $page . '/' ); }
@@ -83,6 +83,9 @@ $_GET = [];
 check( empty( GLC_SEO::robots_archives( [] )['noindex'] ), 'Useful archive pagination remains indexable' );
 ob_start(); GLC_SEO::output(); $html = ob_get_clean();
 check( str_contains( $html, '<link rel="canonical" href="https://example.test/fleet/page/2/"' ), 'Archive page 2 has its own canonical' );
+$context = [ 'archive' => true, 'archive_type' => 'glc_news' ];
+ob_start(); GLC_SEO::output(); $html = ob_get_clean();
+check( str_contains( $html, '<link rel="canonical" href="https://example.test/blog/"' ), 'Mixed blog archive keeps its own canonical even when its first story is a native post' );
 $context = [ '404' => true ];
 check( GLC_SEO::full_archive_redirect() === '', 'Nonexistent archive pages remain 404, not a blanket redirect' );
 ob_start(); GLC_I18n::hreflang(); $html = ob_get_clean();
