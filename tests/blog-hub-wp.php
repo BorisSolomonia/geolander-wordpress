@@ -7,10 +7,10 @@ $assert=static function($condition,$message)use(&$checks){if(!$condition)throw n
 $original_main=$GLOBALS['wp_the_query'];$original_query=$GLOBALS['wp_query'];$original_post=$GLOBALS['post']??null;
 try{
  for($i=0;$i<11;$i++){
-  $created[]=wp_insert_post(['post_type'=>$i%2?'post':'glc_news','post_title'=>'Blog hub fixture '.$i,'post_status'=>'publish','post_date'=>'2026-12-02 12:'.sprintf('%02d',$i).':00','post_content'=>"A plain paragraph.\n\nAnother paragraph.\n\n<h2 id=\"existing-anchor\">First section</h2><p>Text</p><h2>Second section</h2><h3>Third section</h3>"],true);
+  $created[]=wp_insert_post(['post_type'=>$i%2?'post':'glc_news','post_title'=>'Blog hub fixture '.$i,'post_status'=>'publish','post_date'=>current_time('mysql'),'post_content'=>"A plain paragraph.\n\nAnother paragraph.\n\n<h2 id=\"existing-anchor\">First section</h2><p>Text</p><h2>Second section</h2><h3>Third section</h3>"],true);
  }
  foreach(['draft','future','private']as $status)$created[]=wp_insert_post(['post_type'=>'post','post_title'=>'Excluded '.$status,'post_status'=>$status,'post_date'=>'2030-01-01 12:00:00'],true);
- $created[]=wp_insert_post(['post_type'=>'post','post_title'=>'Protected','post_status'=>'publish','post_date'=>'2026-12-03 12:00:00','post_password'=>'fixture'],true);
+ $created[]=wp_insert_post(['post_type'=>'post','post_title'=>'Protected','post_status'=>'publish','post_date'=>current_time('mysql'),'post_password'=>'fixture'],true);
  $latest=glc_blog_posts(3);
  $assert(array_column($latest,'ID')===array_reverse(array_slice($created,8,3)),'Latest cards must mix types and exclude private, future, draft and password-protected content');
  $q=new WP_Query();$GLOBALS['wp_the_query']=$q;$GLOBALS['wp_query']=$q;
