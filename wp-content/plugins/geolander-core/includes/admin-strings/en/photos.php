@@ -51,6 +51,4 @@ return [
 
 	'metabox_gallery_name'    => 'Photo gallery',
 	'metabox_not_written'     => 'Not written: %s. The rest of this page was saved.',
-	'metabox_main_photo'      => 'The main photo is one of the gallery\'s photos. It is chosen on the car\'s own screen, under Photos.',
-	'metabox_main_photo_link' => 'Choose the main photo',
 ];

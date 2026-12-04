@@ -48,11 +48,14 @@ class GLC_Meta_Boxes {
 			return;
 		}
 		wp_enqueue_media();
-		wp_enqueue_script( 'glc-admin', GLC_URL . 'assets/admin.js', [ 'jquery' ], GLC_VERSION, true );
-		wp_enqueue_style( 'glc-admin', GLC_URL . 'assets/admin.css', [], GLC_VERSION );
+		wp_enqueue_script( 'glc-admin', GLC_URL . 'assets/admin.js', [ 'jquery' ], (string) filemtime( GLC_DIR . 'assets/admin.js' ), true );
+		wp_enqueue_style( 'glc-admin', GLC_URL . 'assets/admin.css', [], (string) filemtime( GLC_DIR . 'assets/admin.css' ) );
 		$post_id = (int) ( get_post()->ID ?? 0 );
 		wp_localize_script( 'glc-admin', 'glcCarEditor', [
 			'pickTitle' => glc_admin_t( 'photos_pick_title' ),
+			'mainLabel' => glc_admin_t( 'staff_main_photo' ),
+			'keepMain'  => glc_admin_t( 'staff_keep_main' ),
+			'noMain'    => glc_admin_t( 'staff_no_main' ),
 			// The block editor saves these boxes behind the page and never shows what the server answered; the script asks here.
 			'status'    => add_query_arg( [ 'action' => self::STATUS_ACTION, 'post' => $post_id, '_wpnonce' => wp_create_nonce( self::STATUS_ACTION . '_' . $post_id ) ], admin_url( 'admin-post.php' ) ),
 		] );
@@ -82,6 +85,7 @@ class GLC_Meta_Boxes {
 		// not used up: that editor draws these boxes again, unseen, right after each save.
 		self::render_notice( GLC_Partner_Panel::peek_flash( self::slot( (int) $post->ID ) ) );
 		$get = fn( $key ) => get_post_meta( $post->ID, $key, true );
+		$manage_rates = current_user_can( GLC_Partners::CAP_PANEL ) && GLC_Partners::can_manage( get_current_user_id(), $post->ID );
 		$fields = [
 			'glc_registration'     => [ __( 'Registration number', 'geolander' ), 'text' ],
 			'glc_year'             => [ __( 'Year', 'geolander' ), 'number' ],
@@ -93,6 +97,9 @@ class GLC_Meta_Boxes {
 			'glc_price_from'       => [ __( 'Headline "from" price ($/day)', 'geolander' ), 'number' ],
 			'glc_whatsapp_number'  => [ glc_admin_t( 'metabox_legacy_whatsapp' ), 'text' ],
 		];
+		if ( ! $manage_rates ) {
+			unset( $fields['glc_price_from'], $fields['glc_whatsapp_number'] );
+		}
 		echo '<div class="glc-grid">';
 		foreach ( $fields as $key => [ $label, $type ] ) {
 			printf(
@@ -114,11 +121,14 @@ class GLC_Meta_Boxes {
 			}
 			echo '</select></p>';
 		}
-		printf(
+		if ( $manage_rates ) {
+			printf(
 			'<p><label><input type="checkbox" name="glc_available" value="1"%s /> <strong>%s</strong></label></p>',
 			checked( (bool) $get( 'glc_available' ), true, false ),
 			esc_html__( 'Available for booking', 'geolander' )
-		);
+			);
+			echo '<input type="hidden" name="glc_available_present" value="1" />';
+		}
 		echo '</div>';
 	}
 
@@ -133,20 +143,24 @@ class GLC_Meta_Boxes {
 	}
 
 	public static function render_gallery( WP_Post $post ) {
-		$ids = array_filter( array_map( 'intval', (array) get_post_meta( $post->ID, 'glc_gallery', true ) ) );
+		$photos = GLC_Price_Store::read_photos( $post->ID );
+		$ids = $photos['gallery'];
 		echo '<div id="glc-gallery-preview">';
 		foreach ( $ids as $id ) {
-			echo wp_get_attachment_image( $id, 'thumbnail' );
+			echo wp_get_attachment_image( $id, 'thumbnail', false, [ 'data-photo-id' => $id ] );
 		}
 		echo '</div>';
 		printf( '<input type="hidden" id="glc_gallery" name="glc_gallery" value="%s" />', esc_attr( implode( ',', $ids ) ) );
-		echo '<button type="button" class="button" id="glc-gallery-select">' . esc_html__( 'Select images', 'geolander' ) . '</button>';
-		echo '<p class="description">' . esc_html( glc_admin_t( 'metabox_main_photo' ) );
-		// A car that has not been saved once has no screen of its own yet.
-		if ( 'auto-draft' !== $post->post_status ) {
-			printf( ' <a href="%s">%s</a>', esc_url( GLC_Partner_Car::url( (int) $post->ID ) . '#glc-photos' ), esc_html( glc_admin_t( 'metabox_main_photo_link' ) ) );
+		if ( ! current_user_can( 'upload_files' ) ) {
+			return;
 		}
-		echo '</p>';
+		echo '<button type="button" class="button" id="glc-gallery-select">' . esc_html__( 'Select images', 'geolander' ) . '</button>';
+		printf( '<p><label for="glc-gallery-main">%s</label><br><select id="glc-gallery-main" name="glc_gallery_main" class="widefat">', esc_html( glc_admin_t( 'staff_main_photo' ) ) );
+		printf( '<option value="">%s</option>', esc_html( glc_admin_t( 'staff_keep_main' ) ) );
+		foreach ( $ids as $index => $id ) {
+			printf( '<option value="%d"%s>%s</option>', $id, selected( $photos['main'], $id, false ), esc_html( get_the_title( $id ) ?: (string) ( $index + 1 ) ) );
+		}
+		echo '</select></p><p class="description">' . esc_html( glc_admin_t( 'staff_gallery_help' ) ) . '</p>';
 	}
 
 	/** "Not written" with the fields and the reasons, as a notice. Nothing when the last save left nothing out. */
@@ -206,9 +220,13 @@ class GLC_Meta_Boxes {
 		$stored = GLC_Price_Store::read( $post_id, 'specs' );
 		$posted = [];
 		foreach ( [ 'glc_color', 'glc_license_category', 'glc_transmission', 'glc_drivetrain', 'glc_fuel_type', 'glc_seats' ] as $key ) {
-			$posted[ $key ] = sanitize_text_field( wp_unslash( (string) ( $_POST[ $key ] ?? '' ) ) );
+			if ( isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ) {
+				$posted[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+			}
 		}
-		$posted['glc_available'] = ! empty( $_POST['glc_available'] );
+		if ( isset( $_POST['glc_available_present'] ) && GLC_Partners::can_manage( get_current_user_id(), $post_id ) ) {
+			$posted['glc_available'] = ! empty( $_POST['glc_available'] );
+		}
 		// The dated facts are in the other box, which has its own nonce; without it they were not on the page.
 		if ( isset( $_POST['glc_evidence_nonce'] ) && is_string( $_POST['glc_evidence_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['glc_evidence_nonce'] ) ), 'glc_vehicle_evidence' ) ) {
 			foreach ( array_keys( GLC_Price_Store::SPEC_FIELDS, 'evidence', true ) as $key ) {
@@ -226,9 +244,18 @@ class GLC_Meta_Boxes {
 		$changes = $specs ? [ 'specs' => $specs ] : [];
 		$names   = array_map( static fn( string $key ): string => glc_admin_t( GLC_Price_Store::spec_label_key( $key ) ), array_keys( $specs ) );
 
-		$gallery = array_values( array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( (string) ( $_POST['glc_gallery'] ?? '' ) ) ) ) ) ) );
-		if ( $gallery !== GLC_Price_Store::read( $post_id, 'photos' )['gallery'] ) {
-			$changes['photos'] = [ 'gallery' => $gallery ];
+		$photos = GLC_Price_Store::read_photos( $post_id );
+		$gallery = isset( $_POST['glc_gallery'] ) && is_string( $_POST['glc_gallery'] )
+			? array_values( array_unique( array_filter( array_map( 'absint', explode( ',', wp_unslash( $_POST['glc_gallery'] ) ) ) ) ) )
+			: $photos['gallery'];
+		$main = isset( $_POST['glc_gallery_main'] ) && is_string( $_POST['glc_gallery_main'] ) && ctype_digit( $_POST['glc_gallery_main'] )
+			? (int) $_POST['glc_gallery_main'] : $photos['main'];
+		if ( current_user_can( 'upload_files' ) && ( $gallery !== $photos['gallery'] || $main !== $photos['main'] ) ) {
+			// An explicitly selected main image must belong to the submitted gallery.
+			$changes['photos'] = $gallery !== $photos['gallery'] ? [ 'gallery' => $gallery ] : [];
+			if ( $main !== $photos['main'] ) {
+				$changes['photos']['main'] = $main;
+			}
 			$names[]           = glc_admin_t( 'metabox_gallery_name' );
 		}
 		return [ $changes, $names ];
@@ -247,14 +274,24 @@ class GLC_Meta_Boxes {
 
 		// Phone keeps its leading '+': GLC_Gateway_WhatsApp::url() needs it, and
 		// stripping it here is what broke the deep link the first time.
-		update_post_meta( $post_id, 'glc_whatsapp_number', preg_replace( '/[^0-9+]/', '', (string) wp_unslash( $_POST['glc_whatsapp_number'] ?? '' ) ) );
+		if ( current_user_can( GLC_Partners::CAP_PANEL ) && GLC_Partners::can_manage( get_current_user_id(), $post_id ) ) {
+			if ( isset( $_POST['glc_whatsapp_number'] ) && is_string( $_POST['glc_whatsapp_number'] ) ) {
+				update_post_meta( $post_id, 'glc_whatsapp_number', preg_replace( '/[^0-9+]/', '', wp_unslash( $_POST['glc_whatsapp_number'] ) ) );
+			}
+			if ( isset( $_POST['glc_price_from'] ) && is_numeric( $_POST['glc_price_from'] ) ) {
+				update_post_meta( $post_id, 'glc_price_from', (float) $_POST['glc_price_from'] );
+			}
+		}
 
 		// What only the owner sets: written directly, as before.
 		foreach ( [ 'glc_registration', 'glc_fuel_economy_note' ] as $key ) {
-			update_post_meta( $post_id, $key, sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) ) );
+			if ( isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ) {
+				update_post_meta( $post_id, $key, sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) );
+			}
 		}
-		update_post_meta( $post_id, 'glc_year', absint( $_POST['glc_year'] ?? 0 ) );
-		update_post_meta( $post_id, 'glc_price_from', (float) ( $_POST['glc_price_from'] ?? 0 ) );
+		if ( isset( $_POST['glc_year'] ) && is_string( $_POST['glc_year'] ) ) {
+			update_post_meta( $post_id, 'glc_year', absint( $_POST['glc_year'] ) );
+		}
 
 		// The season table is not written here any more, whatever the request carries:
 		// see the note at the top of this file. GLC_Price_Store is its only writer.

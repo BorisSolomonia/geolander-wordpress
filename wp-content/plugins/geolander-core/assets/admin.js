@@ -5,6 +5,15 @@
 jQuery(function ($) {
 	var cfg = window.glcCarEditor || {};
 	var frame;
+	var mainPhoto = $('#glc-gallery-main');
+
+	function markMainPhoto() {
+		$('#glc-gallery-preview img').removeClass('glc-main-photo')
+			.filter(function () { return String($(this).data('photo-id')) === mainPhoto.val(); })
+			.addClass('glc-main-photo');
+	}
+	mainPhoto.on('change', markMainPhoto);
+	markMainPhoto();
 	$('#glc-gallery-select').on('click', function (e) {
 		e.preventDefault();
 		if (frame) {
@@ -19,6 +28,7 @@ jQuery(function ($) {
 		frame.on('open', function () {
 			var ids = $('#glc_gallery').val().split(',').filter(Boolean);
 			var selection = frame.state().get('selection');
+			selection.reset();
 			ids.forEach(function (id) {
 				var att = wp.media.attachment(id);
 				att.fetch();
@@ -28,11 +38,21 @@ jQuery(function ($) {
 		frame.on('select', function () {
 			var models = frame.state().get('selection').models;
 			$('#glc_gallery').val(models.map(function (m) { return m.id; }).join(','));
-			$('#glc-gallery-preview').html(models.map(function (m) {
+			var previous = mainPhoto.val();
+			var preview = $('#glc-gallery-preview').empty();
+			mainPhoto.empty().append($('<option>', { value: '', text: cfg.keepMain }));
+			models.forEach(function (m, index) {
 				var sizes = m.get('sizes') || {};
 				var url = (sizes.thumbnail || sizes.full || {}).url || m.get('url');
-				return '<img src="' + url + '" style="width:70px;height:70px;object-fit:cover;margin:2px;" />';
-			}).join(''));
+				preview.append($('<img>', { src: url, alt: m.get('alt') || '', 'data-photo-id': m.id }));
+				mainPhoto.append($('<option>', { value: m.id, text: m.get('title') || String(index + 1) }));
+			});
+			var stillSelected = models.some(function (m) { return String(m.id) === previous; });
+			mainPhoto.val(stillSelected ? previous : (models.length ? String(models[0].id) : '0'));
+			if (!models.length) {
+				mainPhoto.append($('<option>', { value: '0', text: cfg.noMain })).val('0');
+			}
+			markMainPhoto();
 		});
 		frame.open();
 	});

@@ -845,7 +845,17 @@ class GLC_Price_Store {
 				$plan['errors'][ $car_id ] = [ self::error( 'err_not_car', 'err_not_car', [ $car_id ] ) ];
 				continue;
 			}
-			if ( ! $ctx['trusted'] && ! GLC_Partners::can_manage( $ctx['actor'], $car_id ) ) {
+			$changes = (array) ( $item['changes'] ?? [] );
+			// The car editor already checks edit_post and its form nonce. Allow
+			// editorial details and media here without granting the pricing panel.
+			$editorial = 'metabox' === $ctx['source']
+				&& $ctx['actor'] > 0
+				&& user_can( $ctx['actor'], 'edit_post', $car_id )
+				&& ! array_diff( array_keys( $changes ), [ 'photos', 'specs' ] )
+				&& ! array_key_exists( 'glc_available', (array) ( $changes['specs'] ?? [] ) )
+				&& ! array_key_exists( 'alts', (array) ( $changes['photos'] ?? [] ) )
+				&& ( ! isset( $changes['photos'] ) || user_can( $ctx['actor'], 'upload_files' ) );
+			if ( ! $ctx['trusted'] && ! $editorial && ! GLC_Partners::can_manage( $ctx['actor'], $car_id ) ) {
 				$plan['errors'][ $car_id ] = [ self::error( 'err_forbidden', 'err_forbidden' ) ];
 				continue;
 			}
@@ -863,7 +873,6 @@ class GLC_Price_Store {
 					: self::error( 'err_stale', 'err_stale_unknown', [], [ 'rev' => $rev ] );
 			}
 
-			$changes = (array) ( $item['changes'] ?? [] );
 			foreach ( array_diff( array_keys( $changes ), self::KINDS ) as $unknown ) {
 				$errors[] = self::error( 'err_unknown_kind', 'err_unknown_kind', [ (string) $unknown ] );
 			}

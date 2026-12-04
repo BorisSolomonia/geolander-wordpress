@@ -170,10 +170,15 @@ class GLC_Content {
 	public static function render_box( WP_Post $post ) {
 		$fields = self::TRANSLATABLE[ $post->post_type ] ?? [];
 		wp_nonce_field( 'glc_translations_save', 'glc_translations_nonce' );
-		echo '<p style="color:#666;margin-top:0;">' . esc_html__( 'Leave a field empty to fall back to the English original.', 'geolander' ) . '</p>';
+		echo '<p class="description">' . esc_html( glc_admin_t( 'staff_translation_fallback_help' ) ) . '</p>';
 		foreach ( self::locales() as $locale ) {
 			$name = GLC_I18n::LOCALES[ $locale ]['name'] ?? $locale;
-			printf( '<h3 style="margin-bottom:.4rem;">%s <code>%s</code></h3>', esc_html( $name ), esc_html( $locale ) );
+			$filled = 0;
+			foreach ( $fields as $field ) {
+				$filled += '' !== trim( (string) get_post_meta( $post->ID, self::key( $field, $locale ), true ) ) ? 1 : 0;
+			}
+			$status = $filled === count( $fields ) ? 'staff_translation_saved' : ( $filled ? 'staff_translation_partial' : 'staff_translation_fallback' );
+			printf( '<details style="margin-block:.75rem"><summary><strong>%s</strong> · %s</summary>', esc_html( $name ), esc_html( glc_admin_t( $status ) ) );
 			foreach ( $fields as $field ) {
 				$key   = self::key( $field, $locale );
 				$value = (string) get_post_meta( $post->ID, $key, true );
@@ -187,12 +192,21 @@ class GLC_Content {
 					);
 				} else {
 					printf(
-						'<textarea id="%1$s" name="%1$s" rows="4" class="widefat">%2$s</textarea>',
+						'<textarea id="%1$s" name="%1$s" rows="8" dir="auto" class="widefat">%2$s</textarea>',
 						esc_attr( $key ),
 						esc_textarea( $value )
 					);
 				}
 			}
+			if ( 'publish' === $post->post_status && is_post_type_viewable( $post->post_type ) ) {
+				$home = trailingslashit( get_option( 'home' ) );
+				$permalink = get_permalink( $post );
+				if ( $permalink && str_starts_with( $permalink, $home ) ) {
+					$url = $home . $locale . '/' . substr( $permalink, strlen( $home ) );
+					printf( '<p><a href="%s" target="_blank" rel="noopener">%s</a></p>', esc_url( $url ), esc_html( glc_admin_t( 'staff_translation_preview' ) ) );
+				}
+			}
+			echo '</details>';
 		}
 	}
 

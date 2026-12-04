@@ -119,6 +119,7 @@ class GLC_Landings {
 		add_action( 'save_post_page', [ __CLASS__, 'save' ], 10, 1 );
 		add_action( 'admin_menu', [ __CLASS__, 'menu' ] );
 		add_action( 'admin_notices', [ __CLASS__, 'notice' ] );
+		add_action( 'wp_ajax_glc_landing_save_status', [ __CLASS__, 'save_status' ] );
 	}
 
 	/* ------------------------------------------------------------ the rules */
@@ -430,13 +431,14 @@ class GLC_Landings {
 			esc_attr( glc_admin_t( 'landing_path_placeholder' ) )
 		);
 		printf( '<p class="description">%s</p>', esc_html( sprintf( glc_admin_t( 'landing_path_help' ), untrailingslashit( home_url( '/' ) ) ) ) );
-		if ( '' !== self::clean_path( $path ) ) {
-			printf(
-				'<p><a href="%1$s" target="_blank" rel="noopener"><code>/%2$s/</code></a></p>',
-				esc_url( home_url( '/' . self::clean_path( $path ) . '/' ) ),
-				esc_html( self::clean_path( $path ) )
-			);
-		}
+		$url = 'publish' === $post->post_status ? get_permalink( $post ) : '';
+		printf(
+			'<p id="glc-landing-public-wrap"%1$s>%2$s <a id="glc-landing-public-url" href="%3$s" target="_blank" rel="noopener">%4$s</a></p><p id="glc-landing-save-status" role="status" aria-live="polite"></p>',
+			$url ? '' : ' hidden',
+			esc_html( glc_admin_t( 'staff_effective_url' ) ),
+			esc_url( $url ),
+			esc_html( $url )
+		);
 
 		self::fold( glc_admin_t( 'landing_layout_fold' ), function () use ( $post ) {
 			$layouts = self::layouts();
@@ -558,7 +560,7 @@ class GLC_Landings {
 			}
 		}
 
-		self::flash( $lines );
+		self::flash( $post_id, $lines );
 		self::refresh();
 		$busy = false;
 	}
@@ -575,8 +577,12 @@ class GLC_Landings {
 
 	/* -------------------------------------------------- what the screen says */
 
-	private static function flash( array $lines ): void {
-		$slot = 'glc_landing_said_' . get_current_user_id();
+	private static function flash_slot( int $post_id ): string {
+		return 'glc_landing_said_' . get_current_user_id() . '_' . $post_id;
+	}
+
+	private static function flash( int $post_id, array $lines ): void {
+		$slot = self::flash_slot( $post_id );
 		if ( $lines ) {
 			set_transient( $slot, array_values( array_map( 'strval', $lines ) ), 60 );
 		} else {
@@ -585,7 +591,11 @@ class GLC_Landings {
 	}
 
 	public static function notice(): void {
-		$slot  = 'glc_landing_said_' . get_current_user_id();
+		$screen = get_current_screen();
+		if ( ! $screen || 'post' !== $screen->base || 'page' !== $screen->post_type || $screen->is_block_editor() ) {
+			return;
+		}
+		$slot  = self::flash_slot( isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0 );
 		$lines = get_transient( $slot );
 		if ( ! is_array( $lines ) || ! $lines ) {
 			return;
@@ -596,6 +606,22 @@ class GLC_Landings {
 			echo '<li>' . esc_html( (string) $line ) . '</li>';
 		}
 		echo '</ul></div>';
+	}
+
+	public static function save_status(): void {
+		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		if ( 'page' !== get_post_type( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		check_ajax_referer( 'glc_landing_save_status_' . $post_id );
+		$slot = self::flash_slot( $post_id );
+		$lines = (array) ( get_transient( $slot ) ?: [] );
+		delete_transient( $slot );
+		$url = 'publish' === get_post_status( $post_id ) ? get_permalink( $post_id ) : '';
+		wp_send_json_success( [
+			'url' => $url,
+			'message' => implode( ' ', $lines ) ?: ( $url ? sprintf( glc_admin_t( 'staff_landing_saved' ), $url ) : '' ),
+		] );
 	}
 
 	/* ----------------------------------------------- Admin: all of them at once */

@@ -65,6 +65,7 @@ require_once GLC_DIR . 'includes/class-glc-images.php';
 require_once GLC_DIR . 'includes/class-glc-speed.php';
 require_once GLC_DIR . 'includes/class-glc-security.php';
 require_once GLC_DIR . 'includes/class-glc-plugin-management.php';
+require_once GLC_DIR . 'includes/class-glc-staff-workspace.php';
 GLC_Plugin_Management::bootstrap();
 
 add_action( 'plugins_loaded', function () {
@@ -112,6 +113,9 @@ add_action( 'plugins_loaded', function () {
 	GLC_Speed::init();
 	GLC_Security::init();
 	GLC_Plugin_Management::init();
+	if ( is_admin() ) {
+		GLC_Staff_Workspace::init();
+	}
 } );
 
 register_activation_hook( __FILE__, function () {
