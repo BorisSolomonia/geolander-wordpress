@@ -20,8 +20,8 @@ class GLC_Trip_Tools {
 			// A paid place whose fee is not set is unknown, not free: its row is left out.
 			if ( 'unknown' === $one_way['state'] ) { continue; }
 			$out .= '<tr><th scope="row">' . esc_html( GLC_Rental::location_label( $key ) ) . '</th><td>'
-				. esc_html( GLC_Rental::fee_text( $one_way, 'arrival_included' ) ) . '</td><td>'
-				. esc_html( GLC_Rental::fee_text( $both, 'arrival_included' ) ) . '</td></tr>';
+				. GLC_Rental::fee_text( $one_way, 'arrival_included', true ) . '</td><td>'
+				. GLC_Rental::fee_text( $both, 'arrival_included', true ) . '</td></tr>';
 		}
 		$out .= '</tbody></table></figure><p>' . esc_html( glc_ui( 'arrival_math' ) ) . '</p><p>' . esc_html( glc_ui( 'arrival_limits' ) ) . '</p>';
 		$out .= '<h2>' . esc_html( glc_ui( 'arrival_checklist_title' ) ) . '</h2><ul>';

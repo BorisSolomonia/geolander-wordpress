@@ -4,6 +4,10 @@
 defined( 'ABSPATH' ) || exit;
 
 return [
+	'currency_due' => 'Payment currency: %s. Total due: %s; prepayment: %s; balance at pickup: %s.',
+	'currency_estimate' => 'USD amounts are estimates.',
+	'currency_refresh' => 'Reload the page and review the current price and currency before booking.',
+	'currency_booking_note' => 'The payment currency and exact amount due are shown with your quote before booking.',
 	'from' => 'from',
 	'nav_locations' => 'Locations',
 	'nav_where_drive' => 'Where you can drive',
@@ -97,7 +101,7 @@ return [
 	'receipt_sent'            => 'We emailed your request summary. Continue to WhatsApp so our team can confirm availability and the 10% prepayment.',
 	'receipt_not_sent'        => 'Your request is saved. Continue to WhatsApp; our team can use your booking reference and send the generated confirmation manually.',
 
-	'pricing_title'   => 'Seasonal pricing (USD/day)',
+	'pricing_title'   => 'Seasonal daily pricing',
 	'season'          => 'Season',
 	'days_label'      => 'days',
 
@@ -220,7 +224,7 @@ return [
 	'city_seo_description' => 'Rent an exact 4x4 or AWD car delivered in %s, Georgia. No security deposit, full insurance included, real photos of the car you get, 24/7 WhatsApp support.',
 
 	// Long-term rental rates block (/long-term-car-rental-georgia/).
-	'longterm_table_title' => 'Long-term rates by rental length (USD per day)',
+	'longterm_table_title' => 'Long-term daily rates by rental length',
 	'longterm_vehicle'     => 'Vehicle',
 	'longterm_season'      => 'Season',
 	'longterm_tier_short'  => '1–2 days',
@@ -236,7 +240,7 @@ return [
 	// Evidence-led rental planning; business facts come from live settings.
 	'arrival_title' => 'Compare airport rental delivery costs',
 	'arrival_intro' => 'Compare flight savings with rental delivery charges before choosing Tbilisi, Kutaisi or Batumi. The table uses the same current location fees as our booking form.',
-	'arrival_caption' => 'Rental delivery fees in USD — vehicle rental is additional',
+	'arrival_caption' => 'Rental delivery fees — vehicle rental is additional',
 	'arrival_airport' => 'Airport',
 	'arrival_one_way' => 'Pickup OR return',
 	'arrival_round_trip' => 'Pickup AND return',
@@ -261,7 +265,7 @@ return [
 	'news_index_title' => 'Georgia events and travel news',
 	'news_index_intro' => 'What is happening in Georgia, when and where it is, how you get there, and whether a car is worth it. Written by people who drive these roads.',
 	'news_published' => 'Published %s',
-	'rates_title' => 'Rates by season and rental length (USD per day)',
+	'rates_title' => 'Daily rates by season and rental length',
 	// Trip-first roadbook. Editorial guidance is separate from live road status.
 	'planner_title' => 'Georgia road trip planner',
 	'planner_description' => 'Plan when to rent a car in Georgia, handle late airport arrivals, compare delivery fees and choose between Kazbegi, Svaneti and Tusheti routes.',
@@ -277,7 +281,7 @@ return [
 	'planner_return' => 'Return airport',
 	'planner_build' => 'Build my brief',
 	'planner_brief' => 'Your starting point',
-	'planner_delivery_only' => 'Pickup + return delivery (USD; car rental extra)',
+	'planner_delivery_only' => 'Pickup + return delivery (car rental extra)',
 	'planner_cost_note' => 'These are Geolander delivery charges, not the full rental or trip price. Car rental, flights, fuel and other travel costs are additional. Ask for a date-specific quote and confirm the handover time, availability and final total before paying.',
 	'planner_confirm_fee' => 'Confirm with us',
 	'planner_copy' => 'Copy my trip brief',

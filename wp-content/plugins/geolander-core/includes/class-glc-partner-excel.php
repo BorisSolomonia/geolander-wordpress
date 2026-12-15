@@ -50,7 +50,7 @@ class GLC_Partner_Excel {
 	/** The headings that say what a row is. Everything after them in a sheet is a price or a fee. */
 	private const PRICE_IDENTITY = [ 'car_id', 'plate', 'car', 'season', 'from', 'to', 'label' ];
 	private const FEE_IDENTITY   = [ 'car_id', 'plate', 'car' ];
-	private const META_COLUMNS   = [ 'car_id', 'rev', 'generated_at', 'user_id' ];
+	private const META_COLUMNS   = [ 'car_id', 'rev', 'generated_at', 'user_id', 'base_currency', 'fees_currency' ];
 
 	/** What a fee cell says to go back to the Geolander standard. */
 	public const WORD_STANDARD = 'site';
@@ -161,7 +161,7 @@ class GLC_Partner_Excel {
 				$row[] = $number( $amount );
 			}
 			$fees[] = $row;
-			$meta[] = [ (int) $car_id, GLC_Price_Store::rev( $car_id ), $made, $user_id ];
+			$meta[] = [ (int) $car_id, GLC_Price_Store::rev( $car_id ), $made, $user_id, GLC_Currency::base(), 'USD' ];
 		}
 		return [ self::SHEET_PRICES => $prices, self::SHEET_FEES => $fees, self::SHEET_META => $meta ];
 	}
@@ -354,7 +354,9 @@ class GLC_Partner_Excel {
 			if ( 1 === $r || ( null === $car_id && null === $rev ) ) {
 				continue;
 			}
-			if ( null === $car_id || null === $rev || isset( $revs[ $car_id ] ) ) {
+			if ( null === $car_id || null === $rev || isset( $revs[ $car_id ] )
+				|| GLC_Currency::base() !== self::text( $at( $row, self::SHEET_META, 'base_currency' ) )
+				|| 'USD' !== self::text( $at( $row, self::SHEET_META, 'fees_currency' ) ) ) {
 				$stop( self::SHEET_META, $col[ self::SHEET_META ]['car_id'] . $r, 'xlsx_err_meta' );
 				continue;
 			}

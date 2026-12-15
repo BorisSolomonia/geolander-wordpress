@@ -10,7 +10,7 @@ $glc_default2 = current_datetime()->modify( '+8 days' )->format( 'Y-m-d' );
 $glc_range    = '';
 if ( class_exists( 'GLC_Format' ) ) {
 	[ $glc_low, $glc_high ] = GLC_Format::range();
-	$glc_range = sprintf( glc_t( 'price_range_sentence' ), GLC_Format::money( $glc_low ), GLC_Format::money( $glc_high ) );
+	$glc_range = GLC_Format::money_pattern( glc_t( 'price_range_sentence' ), $glc_low, $glc_high );
 }
 ?>
 <section class="glc-hero">
@@ -32,7 +32,7 @@ if ( class_exists( 'GLC_Format' ) ) {
 		</p>
 		<?php // One honest range instead of a price on every car. ?>
 		<p class="glc-hero-range">
-			<strong><?php echo esc_html( $glc_range ); ?></strong>
+			<strong><?php echo $glc_range; ?></strong>
 		</p>
 
 		<form class="glc-hero-widget" action="<?php echo esc_url( home_url( '/fleet/' ) ); ?>" method="get">

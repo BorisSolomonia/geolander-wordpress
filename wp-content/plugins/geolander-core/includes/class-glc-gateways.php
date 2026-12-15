@@ -32,6 +32,8 @@ abstract class GLC_Gateway {
 	 * that sends no message to anyone passes none.
 	 */
 	protected function log_request( int $car_id, string $from, string $to, array $quote, array $customer, array $route = [] ): array|WP_Error {
+		$shown = $quote;
+		$quote = array_replace( $shown, $shown['settlement'] ?? [] );
 		$routing = $route ? [
 			'glc_partner_id'     => (int) $route['partner_id'],
 			'glc_routed_number'  => (string) $route['number'],
@@ -42,6 +44,10 @@ abstract class GLC_Gateway {
 			'post_status' => 'publish',
 			'post_title'  => 'pending', // replaced below once the ID is known
 			'meta_input'  => [
+				'glc_currency' => $quote['currency'],
+				'glc_display_currency' => $shown['currency'],
+				'glc_display_quote' => $shown,
+				'glc_exchange_rate' => $shown['exchange_rate'] ?? null,
 				'glc_car_id'  => $car_id,
 				'glc_from'    => $from,
 				'glc_to'      => $to,
@@ -158,7 +164,7 @@ class GLC_Gateway_WhatsApp extends GLC_Gateway {
 	private static function time_line( array $quote, string $side ): string {
 		$line = (string) $quote[ $side . '_time' ];
 		if ( $quote[ $side . '_time_fee' ] > 0 ) {
-			$line .= ' (early/late fee ' . GLC_Format::money_exact( $quote[ $side . '_time_fee' ], 'en' ) . ')';
+			$line .= ' (early/late fee ' . GLC_Format::money_exact( $quote[ $side . '_time_fee' ], 'en', $quote['currency'] ) . ')';
 		}
 		return $line . ( $quote['times_assumed'] ? ' (assumed: no time was given)' : '' );
 	}
@@ -201,16 +207,26 @@ class GLC_Gateway_WhatsApp extends GLC_Gateway {
 			'Pickup time: ' . self::time_line( $quote, 'pickup' ),
 			'Return: ' . $quote['return_label'],
 			'Return time: ' . self::time_line( $quote, 'return' ),
-			'Rental: ' . GLC_Format::money_exact( $quote['rental_total'], 'en' ),
+			'Rental: ' . GLC_Format::money_exact( $quote['rental_total'], 'en', $quote['currency'] ),
 		];
 		if ( $quote['pickup_fee'] > 0 ) {
-			$lines[] = 'Pickup charge: ' . GLC_Format::money_exact( $quote['pickup_fee'], 'en' );
+			$lines[] = 'Pickup charge: ' . GLC_Format::money_exact( $quote['pickup_fee'], 'en', $quote['currency'] );
 		}
 		if ( $quote['return_fee'] > 0 ) {
-			$lines[] = 'Return charge: ' . GLC_Format::money_exact( $quote['return_fee'], 'en' );
+			$lines[] = 'Return charge: ' . GLC_Format::money_exact( $quote['return_fee'], 'en', $quote['currency'] );
 		}
-		$lines[] = 'Final total shown: ' . GLC_Format::money_exact( $quote['total'], 'en' );
-		$lines[] = sprintf( '10%% prepayment: %s; balance at pickup: %s', GLC_Format::money_exact( $quote['prepayment'], 'en' ), GLC_Format::money_exact( $quote['balance'], 'en' ) );
+		$lines[] = 'Final total shown: ' . GLC_Format::money_exact( $quote['total'], 'en', $quote['currency'] );
+		$lines[] = sprintf( '10%% prepayment: %s; balance at pickup: %s', GLC_Format::money_exact( $quote['prepayment'], 'en', $quote['currency'] ), GLC_Format::money_exact( $quote['balance'], 'en', $quote['currency'] ) );
+		$due = $quote['settlement'] ?? $quote;
+		$lines[] = 'Displayed currency: ' . $quote['currency'];
+		$lines[] = 'Payment currency: ' . $due['currency'] . '; total due: ' . GLC_Format::money_exact( $due['total'], 'en', $due['currency'] );
+		$lines[] = 'Prepayment due: ' . GLC_Format::money_exact( $due['prepayment'], 'en', $due['currency'] ) . '; balance due at pickup: ' . GLC_Format::money_exact( $due['balance'], 'en', $due['currency'] );
+		if ( $quote['currency'] !== $due['currency'] ) {
+			$lines[] = 'USD amounts are estimates. Payment is agreed in EUR at the amounts above.';
+		}
+		if ( ! empty( $quote['exchange_rate'] ) ) {
+			$lines[] = 'ECB EUR/USD reference: ' . $quote['exchange_rate']['rate'] . ' (' . $quote['exchange_rate']['date'] . ')';
+		}
 		if ( ! empty( $customer['name'] ) ) {
 			$lines[] = 'Name: ' . $customer['name'];
 		}
@@ -253,6 +269,12 @@ class GLC_Gateway_BOG_iPay extends GLC_Gateway {
 	}
 
 	public function checkout( int $car_id, string $from, string $to, array $quote, array $customer = [] ): array|WP_Error {
+		// The legacy bank implementation collects the full total while the site
+		// promises a 10% confirmation prepayment. Do not enable it for EUR bookings
+		// until its amount/currency contract has been verified with the bank.
+		if ( 'EUR' === ( $quote['settlement']['currency'] ?? $quote['currency'] ?? '' ) ) {
+			return new WP_Error( 'glc_bog_currency_review', __( 'Online card payment needs a currency review. Please contact Geolander to confirm the EUR amount and arrange payment.', 'geolander' ), [ 'status' => 503 ] );
+		}
 		$token = $this->token();
 		if ( is_wp_error( $token ) ) {
 			return $token;

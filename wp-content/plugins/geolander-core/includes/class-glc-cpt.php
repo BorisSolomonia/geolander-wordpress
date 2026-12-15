@@ -100,7 +100,7 @@ class GLC_CPT {
 
 	/**
 	 * Car meta. Seasonal pricing is an array of season rows, each with a
-	 * label/date period and the seven duration-tier day rates (USD).
+	 * label/date period and seven duration-tier day rates in GLC_Currency::base().
 	 */
 	private static function register_meta() {
 		$string = [ 'type' => 'string',  'single' => true, 'show_in_rest' => true, 'sanitize_callback' => 'sanitize_text_field' ];

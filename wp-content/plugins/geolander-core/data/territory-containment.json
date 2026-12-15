@@ -1,0 +1,14 @@
+{
+  "source": "https://github.com/unicode-org/cldr-json/blob/48.0.0/cldr-json/cldr-core/supplemental/territoryContainment.json",
+  "note": "Generated subset: geographic descendants of UN M.49 Americas (019). Refresh with scripts/update-currency-territories.mjs; do not edit country codes by hand.",
+  "supplemental": {
+    "version": {"_cldrVersion": "48"},
+    "territoryContainment": {
+      "019": {"_contains": ["021", "013", "029", "005"]},
+      "021": {"_contains": ["BM", "CA", "GL", "PM", "US"]},
+      "013": {"_contains": ["BZ", "CR", "GT", "HN", "MX", "NI", "PA", "SV"]},
+      "029": {"_contains": ["AG", "AI", "AW", "BB", "BL", "BQ", "BS", "CU", "CW", "DM", "DO", "GD", "GP", "HT", "JM", "KN", "KY", "LC", "MF", "MQ", "MS", "PR", "SX", "TC", "TT", "VC", "VG", "VI"]},
+      "005": {"_contains": ["AR", "BO", "BR", "BV", "CL", "CO", "EC", "FK", "GF", "GS", "GY", "PE", "PY", "SR", "UY", "VE"]}
+    }
+  }
+}

@@ -2,6 +2,7 @@ docs/
 _migration/benchmark/
 _migration/html/
 _migration/fleet-import-raw/
+_migration/backups/
 .github/
 docker-compose.yml
 README.md

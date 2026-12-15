@@ -4,6 +4,10 @@
 defined( 'ABSPATH' ) || exit;
 
 return [
+	'currency_due' => '付款币种：%s。应付总额：%s；预付款：%s；取车时支付余款：%s。',
+	'currency_estimate' => '美元金额仅供参考。',
+	'currency_refresh' => '请刷新页面，并在预订前确认当前价格和币种。',
+	'currency_booking_note' => '预订前的报价将显示付款币种和准确的应付金额。',
 	'from' => '起',
 	'nav_locations' => '城市',
 	'nav_where_drive' => '可行驶路线',
@@ -71,7 +75,7 @@ return [
 	'whats_next_title'   => '接下来会怎样？',
 	'whats_next_text'    => '我们将在30分钟内确认（09:00–22:00）。支付10%预付款后预订生效。',
 
-	'pricing_title'   => '季节性价格（美元/天）',
+	'pricing_title'   => '季节性每日价格',
 	'season'          => '季节',
 	'days_label'      => '天',
 
@@ -217,7 +221,7 @@ return [
 	'front_seo_description' => '%1$s。Geolander，第比利斯市中心租车。',
 	'city_seo_title'       => '%s租车 — 格鲁吉亚（国家），免押金、全额保险',
 	'city_seo_description' => '在格鲁吉亚 %s 租用指定的 4x4 或 AWD 车型并送车上门。无需押金，含全额保险，提供您所租车辆的真实照片，24/7 WhatsApp 支持。',
-	'longterm_table_title' => '按租期划分的长租日租金（美元/天）',
+	'longterm_table_title' => '按租期划分的长租日租金',
 	'longterm_vehicle'     => '车辆',
 	'longterm_season'      => '季节',
 	'longterm_tier_short'  => '1–2 天',
@@ -233,7 +237,7 @@ return [
 	// Evidence-led rental planning; business facts come from live settings.
 	'arrival_title' => '比较机场租车交付费用',
 	'arrival_intro' => '选择第比利斯、库塔伊西或巴统机场前，请比较机票节省金额与车辆交付费用。本表采用与预订表单相同的当前收费。',
-	'arrival_caption' => '车辆交付费用（美元）—租金另计',
+	'arrival_caption' => '车辆交付费用—租金另计',
 	'arrival_airport' => '机场',
 	'arrival_one_way' => '取车或还车',
 	'arrival_round_trip' => '取车及还车',
@@ -258,7 +262,7 @@ return [
 	'news_index_title' => '格鲁吉亚活动与旅行资讯',
 	'news_index_intro' => '格鲁吉亚正在发生什么、时间和地点、如何前往，以及是否值得租车。由常年行驶这些道路的人撰写。',
 	'news_published' => '发布于 %s',
-	'rates_title' => '按季节和租期计算的价格（美元/天）',
+	'rates_title' => '按季节和租期计算的每日价格',
 	'planner_title' => '格鲁吉亚自驾行程规划',
 	'planner_description' => '何时在格鲁吉亚租车？规划深夜抵达、比较机场送取车费用，并了解卡兹别吉、斯瓦涅季和图舍季的路线选择。',
 	'planner_kicker' => '先规划行程',
@@ -273,7 +277,7 @@ return [
 	'planner_return' => '还车机场',
 	'planner_build' => '生成我的摘要',
 	'planner_brief' => '你的规划起点',
-	'planner_delivery_only' => '送车＋取回费用（USD；租金另计）',
+	'planner_delivery_only' => '送车＋取回费用（租金另计）',
 	'planner_cost_note' => '这里显示的是 Geolander 的送取车费用，不是完整租金或旅行总价。租金、机票、燃油及其他旅行费用另计。请索取具体日期的报价，并在付款前确认交车时间、车辆供应情况及最终总额。',
 	'planner_confirm_fee' => '请向我们确认',
 	'planner_copy' => '复制我的行程摘要',

@@ -141,7 +141,7 @@ class GLC_Trip_Planner {
 					<?php foreach ( self::AIRPORTS as $pickup => $code ) : ?>
 						<tr><th scope="row"><abbr title="<?php echo esc_attr( GLC_Rental::location_label( $pickup ) ); ?>"><?php echo esc_html( $code ); ?></abbr></th>
 							<?php foreach ( self::AIRPORTS as $return => $return_code ) : ?>
-								<td data-trip-fee="<?php echo esc_attr( $pickup . ':' . $return ); ?>"><?php echo esc_html( self::price( self::delivery_total( $pickup, $return ) ) ); ?></td>
+								<td data-trip-fee="<?php echo esc_attr( $pickup . ':' . $return ); ?>"><?php echo GLC_Rental::fee_text( self::delivery_total( $pickup, $return ), 'arrival_included', true ); ?></td>
 							<?php endforeach; ?>
 						</tr>
 					<?php endforeach; ?>

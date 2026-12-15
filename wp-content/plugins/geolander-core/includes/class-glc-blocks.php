@@ -60,7 +60,7 @@ class GLC_Blocks {
 
 	public static function assets() {
 		if ( is_singular( 'car' ) ) {
-			wp_enqueue_script( 'glc-booking', GLC_URL . 'assets/booking.js', [], GLC_VERSION, [ 'strategy' => 'defer' ] );
+			wp_enqueue_script( 'glc-booking', GLC_URL . 'assets/booking.js', [ 'glc-currency' ], GLC_VERSION, [ 'strategy' => 'defer' ] );
 			wp_enqueue_script( 'glc-lightbox', GLC_URL . 'assets/lightbox.js', [], GLC_VERSION, [ 'strategy' => 'defer' ] );
 			wp_localize_script( 'glc-lightbox', 'glcLightbox', [
 				'prev'    => glc_ui( 'photo_prev' ),
@@ -76,6 +76,7 @@ class GLC_Blocks {
 				'restCheckout' => rest_url( 'geolander/v1/checkout' ),
 				'adsSendTo'    => $ads_id && $ads_label ? "{$ads_id}/{$ads_label}" : '',
 				'carId'        => get_the_ID(),
+				'base'         => GLC_Currency::base(),
 				'locations'    => GLC_Rental::locations( (int) get_the_ID() ),
 				// Locale formatting rules, so live client-side quote updates match
 				// the server-rendered prices instead of reverting to US format.
@@ -90,6 +91,10 @@ class GLC_Blocks {
 					'timeError'     => glc_ui( 'time_error' ),
 					'receiptSent'    => glc_ui( 'receipt_sent' ),
 					'receiptNotSent' => glc_ui( 'receipt_not_sent' ),
+					'currencyDue' => glc_ui( 'currency_due' ),
+					'currencyEstimate' => glc_ui( 'currency_estimate' ),
+					'currencyRefresh' => glc_ui( 'currency_refresh' ),
+					'currencyBookingNote' => glc_ui( 'currency_booking_note' ),
 				],
 			] );
 		}
@@ -195,15 +200,15 @@ class GLC_Blocks {
 				?>
 				<?php if ( $quote ) : ?>
 					<div class="glc-card-price">
-						<span class="glc-price glc-price--total"><?php echo esc_html( GLC_Format::money( $quote['total'] ) ); ?>
-							<span class="glc-price-unit"><?php echo esc_html( GLC_Format::money( $quote['per_day_avg'] ) ); ?><?php echo esc_html( glc_ui( 'per_day' ) ); ?> · <?php echo esc_html( $quote['days'] . ' ' . glc_ui( 'days' ) ); ?></span>
+						<span class="glc-price glc-price--total"><?php echo GLC_Format::money_html( $quote['total'] ); ?>
+							<span class="glc-price-unit"><?php echo GLC_Format::money_html( $quote['per_day_avg'] ); ?><?php echo esc_html( glc_ui( 'per_day' ) ); ?> · <?php echo esc_html( $quote['days'] . ' ' . glc_ui( 'days' ) ); ?></span>
 						</span>
 					</div>
 				<?php else : ?>
 					<?php [ $glc_low ] = GLC_Pricing::rate_range( $id ); ?>
 					<?php if ( $glc_low > 0 ) : ?>
 						<div class="glc-card-price">
-							<span class="glc-price"><?php echo esc_html( glc_ui( 'from' ) ); ?> <?php echo esc_html( GLC_Format::money( $glc_low ) ); ?><span class="glc-price-unit"><?php echo esc_html( glc_ui( 'per_day' ) ); ?></span></span>
+							<span class="glc-price"><?php echo esc_html( glc_ui( 'from' ) ); ?> <?php echo GLC_Format::money_html( $glc_low ); ?><span class="glc-price-unit"><?php echo esc_html( glc_ui( 'per_day' ) ); ?></span></span>
 						</div>
 					<?php endif; ?>
 				<?php endif; ?>
@@ -241,13 +246,13 @@ class GLC_Blocks {
 		// This car's own fees: a place it cannot price online is listed but cannot be chosen.
 		$locations = GLC_Rental::locations( (int) $id );
 		$place     = static function ( array $location ): string {
-			$fee = 'priced' === $location['state'] ? '+' . GLC_Format::money_exact( $location['fee'] ) : glc_ui( 'free' === $location['state'] ? 'free' : 'planner_confirm_fee' );
+			$fee = 'priced' === $location['state'] ? '+' . GLC_Format::money_exact( $location['fee'], null, 'USD' ) : glc_ui( 'free' === $location['state'] ? 'free' : 'planner_confirm_fee' );
 			return $location['label'] . ' · ' . $fee;
 		};
 		// The hours and this car's early/late amount. No amount decided: the times are still asked, the note is left out.
 		$window     = GLC_Rental::handover_window();
-		$hours_fee  = GLC_Rental::out_of_hours_text( (int) $id );
-		$hours_note = $window && '' !== $hours_fee ? sprintf( glc_ui( 'handover_hours_note' ), $window[0], $window[1], $hours_fee ) : '';
+		$hours_fee  = GLC_Rental::out_of_hours_text( (int) $id, true );
+		$hours_note = $window && '' !== $hours_fee ? sprintf( esc_html( glc_ui( 'handover_hours_note' ) ), esc_html( $window[0] ), esc_html( $window[1] ), $hours_fee ) : '';
 
 		ob_start();
 		?>
@@ -270,7 +275,7 @@ class GLC_Blocks {
 				<input type="time" id="glc-b-return-time" value="<?php echo esc_attr( $time ); ?>" required />
 			</div>
 			<?php if ( $hours_note ) : ?>
-				<p class="glc-micro glc-hours-note"><?php echo esc_html( $hours_note ); ?></p>
+				<p class="glc-micro glc-hours-note"><?php echo $hours_note; ?></p>
 			<?php endif; ?>
 			<div class="glc-field">
 				<label for="glc-b-pickup"><?php echo esc_html( glc_ui( 'pickup_location' ) ); ?></label>
@@ -298,17 +303,18 @@ class GLC_Blocks {
 			</div>
 			<div class="glc-booking-lines" id="glc-b-lines" <?php echo $quote ? '' : 'hidden'; ?>>
 				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'total_days' ) ); ?></span><span id="glc-b-days"><?php echo esc_html( $quote['days'] ?? '' ); ?></span></div>
-				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'rental_price' ) ); ?></span><span id="glc-b-rental"><?php echo $quote ? esc_html( GLC_Format::money( $quote['rental_total'] ) ) : ''; ?></span></div>
+				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'rental_price' ) ); ?></span><span id="glc-b-rental"><?php echo $quote ? GLC_Format::money_html( $quote['rental_total'] ) : ''; ?></span></div>
 				<div class="glc-line" id="glc-b-pickup-row" hidden><span><?php echo esc_html( glc_ui( 'pickup_charge' ) ); ?></span><span id="glc-b-pickup-fee"></span></div>
 				<div class="glc-line" id="glc-b-return-row" hidden><span><?php echo esc_html( glc_ui( 'return_charge' ) ); ?></span><span id="glc-b-return-fee"></span></div>
 				<?php foreach ( [ 'pickup', 'return' ] as $glc_side ) : ?>
 					<?php $glc_time_fee = $quote ? (float) $quote[ $glc_side . '_time_fee' ] : 0.0; // shown only when there is one to pay ?>
-					<div class="glc-line" id="glc-b-<?php echo esc_attr( $glc_side ); ?>-time-row" <?php echo $glc_time_fee > 0 ? '' : 'hidden'; ?>><span><?php echo esc_html( glc_ui( $glc_side . '_time_charge' ) ); ?></span><span id="glc-b-<?php echo esc_attr( $glc_side ); ?>-time-fee"><?php echo $glc_time_fee > 0 ? esc_html( GLC_Format::money_exact( $glc_time_fee ) ) : ''; ?></span></div>
+					<div class="glc-line" id="glc-b-<?php echo esc_attr( $glc_side ); ?>-time-row" <?php echo $glc_time_fee > 0 ? '' : 'hidden'; ?>><span><?php echo esc_html( glc_ui( $glc_side . '_time_charge' ) ); ?></span><span id="glc-b-<?php echo esc_attr( $glc_side ); ?>-time-fee"><?php echo $glc_time_fee > 0 ? GLC_Format::money_html( $glc_time_fee ) : ''; ?></span></div>
 				<?php endforeach; ?>
-				<div class="glc-line glc-line--total"><span><?php echo esc_html( glc_ui( 'final_total' ) ); ?></span><span class="glc-amount" id="glc-b-total"><?php echo $quote ? esc_html( GLC_Format::money( $quote['total'] ) ) : ''; ?></span></div>
-				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'prepayment_amount' ) ); ?></span><span id="glc-b-prepayment"><?php echo $quote ? esc_html( GLC_Format::money_exact( $quote['prepayment'] ) ) : ''; ?></span></div>
-				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'balance_at_pickup' ) ); ?></span><span id="glc-b-balance"><?php echo $quote ? esc_html( GLC_Format::money_exact( $quote['balance'] ) ) : ''; ?></span></div>
+				<div class="glc-line glc-line--total"><span><?php echo esc_html( glc_ui( 'final_total' ) ); ?></span><span class="glc-amount" id="glc-b-total"><?php echo $quote ? GLC_Format::money_html( $quote['total'] ) : ''; ?></span></div>
+				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'prepayment_amount' ) ); ?></span><span id="glc-b-prepayment"><?php echo $quote ? GLC_Format::money_html( $quote['prepayment'] ) : ''; ?></span></div>
+				<div class="glc-line"><span><?php echo esc_html( glc_ui( 'balance_at_pickup' ) ); ?></span><span id="glc-b-balance"><?php echo $quote ? GLC_Format::money_html( $quote['balance'] ) : ''; ?></span></div>
 			</div>
+			<p class="glc-micro" id="glc-b-currency" aria-live="polite"><?php echo esc_html( glc_ui( 'currency_booking_note' ) ); ?></p>
 			<p class="glc-micro" id="glc-b-error" hidden></p>
 			<button type="button" id="glc-b-submit"><?php echo esc_html( glc_ui( 'book_whatsapp' ) ); ?></button>
 			<p class="glc-micro"><strong>✓</strong> <?php echo esc_html( glc_ui( 'booking_prepayment' ) ); ?><br /><strong>✓</strong> <?php echo esc_html( glc_ui( 'cancellation_refund' ) ); ?><br /><?php echo esc_html( glc_ui( 'price_locked' ) ); ?></p>
@@ -320,7 +326,7 @@ class GLC_Blocks {
 
 		<div class="glc-bar" id="glc-bar">
 			<span class="glc-bar-price">
-				<strong id="glc-bar-total"><?php echo $quote ? esc_html( GLC_Format::money( $quote['total'] ) ) : esc_html( get_the_title( $id ) ); ?></strong>
+				<strong id="glc-bar-total"><?php echo $quote ? GLC_Format::money_html( $quote['total'] ) : esc_html( get_the_title( $id ) ); ?></strong>
 				<span id="glc-bar-dates"><?php echo $quote
 					? esc_html( GLC_Format::date( $from ) . ' → ' . GLC_Format::date( $to ) )
 					: esc_html( glc_ui( 'select_dates' ) ); ?></span>
@@ -426,12 +432,12 @@ class GLC_Blocks {
 		// for the fleet ("from $80" once cars differ). GLC_Rental::fee_shortcode decides.
 		$fees = [];
 		foreach ( [ 'tbilisi_city', 'tbilisi_airport', 'kutaisi_airport', 'batumi_airport' ] as $glc_place ) {
-			$fees[] = GLC_Rental::fee_shortcode( [ 'place' => $glc_place ] );
+			$fees[] = GLC_Rental::fee_shortcode( [ 'place' => $glc_place ], true );
 		}
 		// Early or late handover, with the same amount the quote charges. Left out while
 		// that amount is not decided: an absent row, not a zero and not "free".
 		$window    = GLC_Rental::handover_window();
-		$hours_fee = GLC_Rental::out_of_hours_text( GLC_Rental::page_car() );
+		$hours_fee = GLC_Rental::out_of_hours_text( GLC_Rental::page_car(), true );
 		$facts   = [
 			'rental_exact_car'   => glc_ui( 'rental_exact_car_value' ),
 			'rental_winter'      => glc_ui( 'rental_winter_value' ),
@@ -442,15 +448,15 @@ class GLC_Blocks {
 			'rental_liability'   => glc_ui( 'rental_liability_value' ),
 			'rental_deposit'     => glc_ui( 'rental_deposit_value' ),
 			'rental_mileage'     => glc_ui( 'rental_mileage_value' ),
-			'rental_delivery'    => vsprintf( glc_ui( 'rental_delivery_value' ), $fees ),
+			'rental_delivery'    => vsprintf( esc_html( glc_ui( 'rental_delivery_value' ) ), $fees ),
 		];
 		if ( $window && '' !== $hours_fee ) {
-			$facts['rental_out_of_hours'] = sprintf( glc_ui( 'rental_out_of_hours_value' ), $window[0], $window[1], $hours_fee );
+			$facts['rental_out_of_hours'] = sprintf( esc_html( glc_ui( 'rental_out_of_hours_value' ) ), esc_html( $window[0] ), esc_html( $window[1] ), $hours_fee );
 		}
 
 		$out = '<dl class="glc-rental-facts">';
 		foreach ( $facts as $label => $value ) {
-			$out .= '<div><dt>' . esc_html( glc_ui( $label ) ) . '</dt><dd>' . esc_html( $value ) . '</dd></div>';
+			$out .= '<div><dt>' . esc_html( glc_ui( $label ) ) . '</dt><dd>' . ( in_array( $label, [ 'rental_delivery', 'rental_out_of_hours' ], true ) ? $value : esc_html( $value ) ) . '</dd></div>';
 		}
 		$out .= '</dl>';
 		$out .= '<p class="glc-policy-note">' . esc_html( glc_ui( 'rental_insurance_exclusions' ) ) . '</p>';
@@ -513,7 +519,7 @@ class GLC_Blocks {
 				$out      .= sprintf(
 					'<td%s>%s</td>',
 					$is_active ? ' class="glc-active-cell"' : '',
-					is_numeric( $rate ) && (float) $rate > 0 ? esc_html( GLC_Format::money( (float) $rate ) ) : ''
+					is_numeric( $rate ) && (float) $rate > 0 ? GLC_Format::money_html( (float) $rate ) : ''
 				);
 			}
 			$out .= '</tr>';
@@ -567,7 +573,7 @@ class GLC_Blocks {
 			$out .= sprintf(
 				'<p class="glc-long-term-lead"><strong>%s %s%s</strong>%s</p>',
 				esc_html( glc_ui( 'from' ) ),
-				esc_html( GLC_Format::money( $floor ) ),
+				GLC_Format::money_html( $floor ),
 				esc_html( glc_ui( 'per_day' ) ),
 				self::long_term_saving_text( $best )
 			);
@@ -581,7 +587,7 @@ class GLC_Blocks {
 			. '<th>' . esc_html( glc_ui( 'longterm_saving' ) ) . '</th>'
 			. '</tr></thead><tbody>';
 		foreach ( $rows as [ $car, $label, $rates, $saving ] ) {
-			$cell = fn( string $tier ) => isset( $rates[ $tier ] ) ? esc_html( GLC_Format::money( $rates[ $tier ] ) ) : '—';
+			$cell = fn( string $tier ) => isset( $rates[ $tier ] ) ? GLC_Format::money_html( $rates[ $tier ] ) : '—';
 			$out .= sprintf(
 				'<tr><td><a href="%s">%s</a></td><td>%s</td><td>%s</td><td>%s</td><td class="glc-active-cell">%s</td><td>%s</td></tr>',
 				esc_url( get_permalink( $car ) ),
@@ -646,7 +652,7 @@ class GLC_Blocks {
 		$out .= sprintf(
 			'<p class="glc-long-term-lead"><strong>%s %s%s</strong>%s</p>',
 			esc_html( glc_ui( 'from' ) ),
-			esc_html( GLC_Format::money( min( array_column( $rows, 1 ) ) ) ),
+			GLC_Format::money_html( min( array_column( $rows, 1 ) ) ),
 			esc_html( glc_ui( 'per_day' ) ),
 			self::long_term_saving_text( $best )
 		);
@@ -659,7 +665,7 @@ class GLC_Blocks {
 				'<tr><td><a href="%s">%s</a></td><td class="glc-active-cell">%s</td></tr>',
 				esc_url( get_permalink( $car ) ),
 				esc_html( $car->post_title ),
-				esc_html( sprintf( glc_ui( 'longterm_month_from' ), GLC_Format::money( $floor ) ) )
+				GLC_Format::money_pattern( glc_ui( 'longterm_month_from' ), $floor )
 			);
 		}
 		$out .= '</tbody></table>';

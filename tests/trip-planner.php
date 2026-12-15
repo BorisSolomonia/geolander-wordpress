@@ -24,10 +24,7 @@ function get_permalink( $page = null ) { return home_url( '/' . ( $page->post_na
 function get_posts( $args = [] ) { return $GLOBALS['fleet']; }
 function get_post_meta( $id, $key = '', $single = false ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
 class GLC_Settings { public static function get( $key ) { return $GLOBALS['fees'][$key] ?? null; } }
-class GLC_Format {
-	public static function money( $value ) { return '$' . $value; }
-	public static function money_exact( $value ) { return '$' . $value; }
-}
+require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-format.php';
 class GLC_I18n { public static function locale() { return $GLOBALS['locale']; } }
 require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-rental.php';
 require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-price-store.php';
@@ -42,7 +39,7 @@ function exact( string $pickup, string $return ): ?float {
 }
 /** The words of one cell of the nine-cell table, as a visitor reads them. */
 function cell( string $pickup, string $return ): string {
-	return preg_match( '/data-trip-fee="' . $pickup . ':' . $return . '">([^<]*)</', GLC_Trip_Planner::render(), $m ) ? html_entity_decode( $m[1], ENT_QUOTES ) : '(no cell)';
+	return preg_match( '#data-trip-fee="' . $pickup . ':' . $return . '">(.*?)</td>#s', GLC_Trip_Planner::render(), $m ) ? html_entity_decode( strip_tags( $m[1] ), ENT_QUOTES ) : '(no cell)';
 }
 check( exact( 'kutaisi_airport', 'batumi_airport' ) === 166.0, 'Different airports add the correct one-way fees' );
 check( exact( 'kutaisi_airport', 'kutaisi_airport' ) === 136.0, 'Same airport charges both pickup and return' );
@@ -98,7 +95,7 @@ foreach ( [ 'en', 'ka', 'ru', 'uk', 'ar', 'zh', 'fr' ] as $locale ) {
 	$html = GLC_Trip_Planner::render();
 	$markdown = GLC_Trip_Planner::markdown();
 	$schema = GLC_Trip_Planner::schema();
-	check( substr_count( $html, 'data-trip-fee=' ) === 9 && str_contains( $html, '$166' ) && str_contains( $markdown, '$166' ), 'Nine airport combinations with matching HTML/Markdown prices: ' . $locale );
+	check( substr_count( $html, 'data-trip-fee=' ) === 9 && str_contains( strip_tags( $html ), GLC_Format::money_exact( 166 ) ) && str_contains( $markdown, GLC_Format::money_exact( 166 ) ), 'Nine airport combinations with matching HTML/Markdown prices: ' . $locale );
 	check( count( $schema['hasPart'] ) === 5 && $schema['inLanguage'] === $locale && str_contains( $html, esc_html( $schema['hasPart'][0]['text'] ) ) && str_contains( $markdown, $schema['hasPart'][0]['text'] ), 'Visible advice, schema and Markdown agree: ' . $locale );
 	check( ! str_contains( $html, '$0' ) && ! preg_match( '/planner_[a-z_]+/', $html ), 'No zero price or untranslated key: ' . $locale );
 }

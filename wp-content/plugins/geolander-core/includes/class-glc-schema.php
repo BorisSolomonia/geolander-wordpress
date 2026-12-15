@@ -160,7 +160,7 @@ class GLC_Schema {
 			// Reads the settings range, so schema can't drift from the site copy.
 			'priceRange' => GLC_Format::range_display( 'en' ),
 			'hasMap'     => GLC_Settings::get( 'google_maps_url' ),
-			'currenciesAccepted' => 'GEL, USD',
+			'currenciesAccepted' => implode( ', ', array_unique( [ GLC_Currency::base(), 'GEL', 'USD' ] ) ),
 			'address'    => [
 				'@type'           => 'PostalAddress',
 				'streetAddress'   => GLC_Settings::get( 'address' ),
@@ -264,7 +264,7 @@ class GLC_Schema {
 		 * usable rate the offers node is omitted entirely: describing the vehicle
 		 * without quoting a price is honest; quoting zero is not.
 		 */
-		$currency = GLC_Settings::get( 'payment_currency', 'USD' );
+		$currency = GLC_Currency::base();
 		$offers   = ( $low > 0 && $high > 0 ) ? [
 			'@type'         => 'AggregateOffer',
 			'priceCurrency' => $currency,

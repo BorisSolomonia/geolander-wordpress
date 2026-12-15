@@ -116,7 +116,7 @@ return [
 	'restore_cancel'        => 'Cancel',
 	'restored'              => 'The state from before the change of %1$s is back, saved as version %2$d.',
 
-	'metabox_pricing_title' => 'Season prices (USD per day)',
+	'metabox_pricing_title' => 'Season prices (EUR per day)',
 	'metabox_pricing_note'  => 'Shown to read. Prices are changed on the car\'s "Pricing & fees" screen, where every change is checked and kept in the history. Saving this page does not touch them.',
 	'metabox_edit_pricing'  => 'Edit pricing & fees',
 	'metabox_legacy_whatsapp' => 'Legacy WhatsApp number for this car: used only while the car has no partner with a phone (empty = the site number)',

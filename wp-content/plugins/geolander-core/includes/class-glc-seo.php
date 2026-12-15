@@ -301,14 +301,14 @@ class GLC_SEO {
 					? sprintf(
 						'Rent a %s in Tbilisi from %s/day. Full insurance and no security deposit. Location fees are shown in the quote. %s',
 						get_the_title( $post ),
-						GLC_Format::money( $price ),
+						GLC_Format::money_exact( $price ),
 						$text
 					)
 					: sprintf(
 						'%s — %s %s%s. %s, %s. %s',
 						get_the_title( $post ),
 						glc_ui( 'booking_title' ),
-						GLC_Format::money( $price ),
+						GLC_Format::money_exact( $price ),
 						glc_ui( 'from_per_day' ),
 						glc_ui( 'trust_insurance' ),
 						glc_ui( 'trust_deposit' ),

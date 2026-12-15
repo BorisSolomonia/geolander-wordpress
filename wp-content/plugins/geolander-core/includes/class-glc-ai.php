@@ -323,7 +323,7 @@ class GLC_AI {
 			}
 		}
 		if ( $low > 0 && $high > 0 ) {
-			$out .= sprintf( "- Published daily-rate range: $%d–$%d USD; exact price depends on dates and rental length\n", $low, $high );
+			$out .= sprintf( "- Published daily-rate range: %s to %s %s; exact price depends on dates and rental length\n", GLC_Format::money_exact( $low, 'en' ), GLC_Format::money_exact( $high, 'en' ), GLC_Currency::base() );
 		}
 		$out .= "- Insurance: included, no deductible; tyres are excluded\n";
 		$out .= "- Security deposit: none\n";
@@ -506,13 +506,21 @@ class GLC_AI {
 			'openapi' => '3.1.0',
 			'info'    => [
 				'title'       => 'Geolander Reservation API',
-				'version'     => '1.2.0',
+				'version'     => '1.3.0',
 				'description' => 'Public customer quote and booking-request handoff plus Cloudflare Access authenticated mirrors for Geolander-operated agents. Checkout creates a request but does not confirm availability or payment.',
 				'contact'     => [ 'name' => 'Geolander car rental', 'email' => GLC_Settings::get( 'email' ), 'url' => home_url( '/contact/' ) ],
 			],
 			'servers' => [ [ 'url' => $base, 'description' => 'Geolander production website' ] ],
 			'externalDocs' => [ 'description' => 'Geolander developer resources', 'url' => home_url( '/developers/' ) ],
 			'paths'   => [
+				'/wp-json/geolander/v1/currency' => [
+					'get' => [
+						'operationId' => 'getVisitorCurrency',
+						'summary' => 'Get an uncached, signed visitor currency context',
+						'description' => 'Canonical rental currency is EUR after migration. Americas visitors receive a USD estimate when a valid ECB observation exists; unknown location or unavailable rates use EUR. The cookie/context keeps a rate snapshot for up to 24 hours. Machine clients can omit this step and use canonical quotes.',
+						'responses' => [ '200' => [ 'description' => 'Visitor presentation context; private, no-store', 'content' => [ 'application/json' => [ 'schema' => [ '$ref' => '#/components/schemas/CurrencyContext' ] ] ] ] ],
+					],
+				],
 				'/wp-json/geolander/v1/quote' => [
 					'get' => [
 						'operationId' => 'getRentalQuote',
@@ -520,6 +528,7 @@ class GLC_AI {
 						'description' => 'Returns a server-priced quote for one published car, date range, pickup location, and return location. This operation does not create a booking.',
 						'parameters'  => [
 							[ 'name' => 'car', 'in' => 'query', 'required' => true, 'schema' => [ 'type' => 'integer', 'minimum' => 1 ] ],
+							[ 'name' => 'currency_context', 'in' => 'query', 'required' => false, 'description' => 'Signed context token from getVisitorCurrency. Without it, amounts use the canonical rental denomination. Forward the token and returned quote_token unchanged to checkout.', 'schema' => [ 'type' => 'string', 'maxLength' => 2048 ] ],
 							[ 'name' => 'from', 'in' => 'query', 'required' => true, 'schema' => [ 'type' => 'string', 'format' => 'date' ] ],
 							[ 'name' => 'to', 'in' => 'query', 'required' => true, 'schema' => [ 'type' => 'string', 'format' => 'date' ] ],
 							[ 'name' => 'pickup', 'in' => 'query', 'required' => false, 'schema' => [ '$ref' => '#/components/schemas/Location' ] ],
@@ -531,6 +540,8 @@ class GLC_AI {
 							'200' => [ 'description' => 'Calculated quote', 'content' => [ 'application/json' => [ 'schema' => [ '$ref' => '#/components/schemas/Quote' ] ] ] ],
 							'400' => [ 'description' => 'Invalid car, dates, or location' ],
 							'404' => [ 'description' => 'Vehicle not found' ],
+							'409' => [ 'description' => 'Currency context expired; obtain a new context and review a new quote' ],
+							'503' => [ 'description' => 'A required USD fee cannot be converted with an applicable rate' ],
 						],
 					],
 				],
@@ -547,12 +558,24 @@ class GLC_AI {
 							'200' => [ 'description' => 'Booking request saved and handoff prepared', 'content' => [ 'application/json' => [ 'schema' => [ '$ref' => '#/components/schemas/BookingHandoff' ] ] ] ],
 							'400' => [ 'description' => 'Invalid customer, vehicle, dates, or location' ],
 							'429' => [ 'description' => 'Request rate limit exceeded' ],
+							'409' => [ 'description' => 'Reviewed price, dates or currency changed; obtain traveller approval for a new quote' ],
+							'503' => [ 'description' => 'A required rate or reviewed payment gateway is unavailable' ],
 						],
 					],
 				],
 			],
 			'components' => [
 				'schemas' => [
+					'CurrencyContext' => [
+						'type' => 'object', 'required' => [ 'base', 'currency', 'token', 'expires' ],
+						'properties' => [
+							'base' => [ 'type' => 'string', 'enum' => [ 'EUR', 'USD' ] ],
+							'currency' => [ 'type' => 'string', 'enum' => [ 'EUR', 'USD' ] ],
+							'token' => [ 'type' => 'string', 'description' => 'Signed presentation token, not an authentication credential.' ],
+							'expires' => [ 'type' => 'integer', 'description' => 'Unix expiry; rates must also remain within their bounded validity.' ],
+							'fx' => [ 'type' => [ 'object', 'null' ], 'description' => 'ECB EUR/USD observation, with rate, date, fetched_at and provider; null when unavailable.' ],
+						],
+					],
 					'Location' => [ 'type' => 'string', 'enum' => GLC_Rental::location_keys(), 'description' => 'tbilisi_office is free. Every other value adds a per-direction fee. kutaisi_airport and batumi_airport also cover a city address in Kutaisi or Batumi at the same fee.' ],
 					'HandoverTime' => [ 'type' => 'string', 'pattern' => GLC_Rental::TIME_PATTERN, 'description' => 'Clock time at the car, 24-hour HH:MM. A pickup or return outside the free handover hours adds a fee per handover, at the office too. A value in another format is refused with 400 glc_bad_time; a handover whose charge is not published yet is refused with 400 glc_fee_unknown.' ],
 					'Quote' => [
@@ -560,6 +583,10 @@ class GLC_AI {
 						'required' => [ 'car', 'from', 'to', 'days', 'rental_total', 'pickup_fee', 'return_fee', 'total', 'prepayment', 'balance' ],
 						'properties' => [
 							'car' => [ 'type' => 'string' ], 'from' => [ 'type' => 'string', 'format' => 'date' ], 'to' => [ 'type' => 'string', 'format' => 'date' ],
+							'currency' => [ 'type' => 'string', 'enum' => [ 'EUR', 'USD' ], 'description' => 'Denomination of the top-level display amounts.' ],
+							'settlement' => [ 'type' => 'object', 'description' => 'Canonical currency, line amounts, total, prepayment and balance actually due. USD top-level amounts are estimates; always disclose settlement before booking.' ],
+							'exchange_rate' => [ 'type' => [ 'object', 'null' ], 'description' => 'Applicable ECB rate observation; never a replacement for canonical prices.' ],
+							'quote_token' => [ 'type' => 'string', 'description' => 'Fingerprint of the reviewed price and handover details. Forward unchanged to checkout.' ],
 							'days' => [ 'type' => 'integer', 'minimum' => 1 ], 'rental_total' => [ 'type' => 'number' ], 'pickup_fee' => [ 'type' => 'number' ],
 							'return_fee' => [ 'type' => 'number' ], 'total' => [ 'type' => 'number' ], 'prepayment' => [ 'type' => 'number' ], 'balance' => [ 'type' => 'number' ],
 							'pickup_time' => [ '$ref' => '#/components/schemas/HandoverTime' ], 'return_time' => [ '$ref' => '#/components/schemas/HandoverTime' ],
@@ -573,6 +600,8 @@ class GLC_AI {
 						'required' => [ 'car', 'from', 'to', 'pickup', 'return', 'name', 'email' ],
 						'properties' => [
 							'car' => [ 'type' => 'integer', 'minimum' => 1 ], 'from' => [ 'type' => 'string', 'format' => 'date' ], 'to' => [ 'type' => 'string', 'format' => 'date' ],
+							'currency_context' => [ 'type' => 'string', 'description' => 'Same signed visitor token used for the quote. Requires quote_token.' ],
+							'quote_token' => [ 'type' => 'string', 'description' => 'Returned quote fingerprint. A changed or expired quote is refused with HTTP 409.' ],
 							'pickup' => [ '$ref' => '#/components/schemas/Location' ], 'return' => [ '$ref' => '#/components/schemas/Location' ],
 							'name' => [ 'type' => 'string', 'minLength' => 1 ], 'email' => [ 'type' => 'string', 'format' => 'email' ],
 							'pickup_time' => [ '$ref' => '#/components/schemas/HandoverTime' ], 'return_time' => [ '$ref' => '#/components/schemas/HandoverTime' ],
@@ -902,9 +931,10 @@ class GLC_AI {
 		$out .= "- Cross-border: Armenia is allowed; confirm trip documents and insurance before departure\n";
 		[ $glc_low, $glc_high ] = GLC_Format::range();
 		$out .= sprintf(
-			"- Prices: from \$%d to \$%d per day (USD), seasonal + duration-tiered; long rentals cost less per day\n",
-			$glc_low,
-			$glc_high
+			"- Prices: from %s to %s per day (%s), seasonal + duration-tiered; long rentals cost less per day\n",
+			GLC_Format::money_exact( $glc_low, 'en' ),
+			GLC_Format::money_exact( $glc_high, 'en' ),
+			GLC_Currency::base()
 		);
 		$out .= "- Requirements: minimum age 21, valid license (IDP recommended), passport\n";
 		$out .= "- Website languages: English, Georgian, Russian, Ukrainian, Arabic, Chinese, French\n\n";
@@ -925,7 +955,7 @@ class GLC_AI {
 				implode( ', ', wp_get_post_terms( $car->ID, 'car_body_type', [ 'fields' => 'names' ] ) ),
 				(int) get_post_meta( $car->ID, 'glc_seats', true ),
 				get_post_meta( $car->ID, 'glc_transmission', true ),
-				( $low > 0 && $high > 0 ) ? sprintf( '$%d–$%d/day', $low, $high ) : 'price on request'
+				( $low > 0 && $high > 0 ) ? GLC_Format::money_exact( $low, 'en' ) . ' to ' . GLC_Format::money_exact( $high, 'en' ) . '/day' : 'price on request'
 			);
 		}
 
@@ -975,7 +1005,7 @@ class GLC_AI {
 	}
 
 	private static function pricing(): string {
-		$out  = "# Geolander Car Rental — Price List (USD per day)\n\n";
+		$out  = "# Geolander Car Rental - Price List (" . GLC_Currency::base() . " per day)\n\n";
 		$out .= 'Last generated: ' . current_datetime()->format( 'Y-m-d' ) . "\n\n";
 		$out .= 'Every price includes full insurance with no deductible and free winter tires. Location fees are not included in the daily rates. ' . GLC_Rental::fee_sentence() . ' Third-party liability is limited to 30,000 GEL. '
 			. "The daily rate depends on the season and the TOTAL rental length (longer = cheaper per day). "
@@ -1005,7 +1035,7 @@ class GLC_AI {
 				$cells = array_map(
 					static function ( $tier ) use ( $season ) {
 						$rate = (float) ( $season['rates'][ $tier ] ?? 0 );
-						return $rate > 0 ? '$' . number_format( $rate, 0 ) : '—';
+						return $rate > 0 ? GLC_Format::money_exact( $rate, 'en' ) : '—';
 					},
 					GLC_Pricing::TIERS
 				);

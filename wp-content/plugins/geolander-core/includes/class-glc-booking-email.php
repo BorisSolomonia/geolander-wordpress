@@ -135,13 +135,14 @@ class GLC_Booking_Email {
 		$keys = [
 			'reference', 'name', 'email', 'from', 'to', 'days', 'pickup_label',
 			'return_label', 'rental_total', 'pickup_fee', 'return_fee', 'total',
-			'prepayment', 'balance', 'booking_status',
+			'prepayment', 'balance', 'booking_status', 'currency', 'display_quote',
 			'pickup_time', 'return_time', 'pickup_time_fee', 'return_time_fee',
 		];
 		$data = [];
 		foreach ( $keys as $key ) {
 			$data[ $key ] = get_post_meta( $post_id, 'glc_' . $key, true );
 		}
+		$data['currency'] = $data['currency'] ?: 'USD'; // Legacy requests retain their original denomination.
 		$data['car'] = get_the_title( (int) get_post_meta( $post_id, 'glc_car_id', true ) );
 		if ( '' === (string) $data['rental_total'] && (float) $data['total'] > 0 ) {
 			$data['rental_total'] = $data['total'];
@@ -155,8 +156,8 @@ class GLC_Booking_Email {
 		return $data;
 	}
 
-	private static function money( $amount ): string {
-		return GLC_Format::money_exact( (float) $amount, 'en' );
+	private static function money( $amount, string $currency = 'USD' ): string {
+		return GLC_Format::money_exact( (float) $amount, 'en', $currency );
 	}
 
 	/** Plain-text version used by the no-SMTP email-draft fallback. */
@@ -180,24 +181,29 @@ class GLC_Booking_Email {
 			$lines[] = 'Return time: ' . $d['return_time'];
 		}
 		if ( (float) $d['rental_total'] > 0 ) {
-			$lines[] = 'Rental: ' . self::money( $d['rental_total'] );
+			$lines[] = 'Rental: ' . self::money( $d['rental_total'], $d['currency'] );
 		}
 		if ( (float) $d['pickup_fee'] > 0 ) {
-			$lines[] = 'Pickup charge: ' . self::money( $d['pickup_fee'] );
+			$lines[] = 'Pickup charge: ' . self::money( $d['pickup_fee'], $d['currency'] );
 		}
 		if ( (float) $d['return_fee'] > 0 ) {
-			$lines[] = 'Return charge: ' . self::money( $d['return_fee'] );
+			$lines[] = 'Return charge: ' . self::money( $d['return_fee'], $d['currency'] );
 		}
 		if ( (float) $d['pickup_time_fee'] > 0 ) {
-			$lines[] = 'Early/late pickup fee: ' . self::money( $d['pickup_time_fee'] );
+			$lines[] = 'Early/late pickup fee: ' . self::money( $d['pickup_time_fee'], $d['currency'] );
 		}
 		if ( (float) $d['return_time_fee'] > 0 ) {
-			$lines[] = 'Early/late return fee: ' . self::money( $d['return_time_fee'] );
+			$lines[] = 'Early/late return fee: ' . self::money( $d['return_time_fee'], $d['currency'] );
 		}
 		if ( (float) $d['total'] > 0 ) {
-			$lines[] = 'Final total shown: ' . self::money( $d['total'] );
-			$lines[] = '10% confirmation prepayment: ' . self::money( $d['prepayment'] );
-			$lines[] = 'Balance at pickup: ' . self::money( $d['balance'] );
+			$lines[] = 'Total due: ' . self::money( $d['total'], $d['currency'] );
+			$lines[] = '10% confirmation prepayment: ' . self::money( $d['prepayment'], $d['currency'] );
+			$lines[] = 'Balance at pickup: ' . self::money( $d['balance'], $d['currency'] );
+		}
+		$lines[] = 'Payment currency: ' . $d['currency'];
+		if ( is_array( $d['display_quote'] ) && ( $d['display_quote']['currency'] ?? $d['currency'] ) !== $d['currency'] ) {
+			$shown = $d['display_quote'];
+			$lines[] = 'USD estimate shown when requested: ' . self::money( $shown['total'], $shown['currency'] ) . '. The EUR amounts above are due; no automatic USD charge is made.';
 		}
 		$lines = array_merge( $lines, [
 			'',
@@ -249,7 +255,7 @@ class GLC_Booking_Email {
 				<tr><th><?php esc_html_e( 'Exact car', 'geolander' ); ?></th><td><?php echo esc_html( $d['car'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Dates', 'geolander' ); ?></th><td><?php echo esc_html( $d['from'] . ' → ' . $d['to'] . ' · ' . $d['days'] . ' days' ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Pickup / return', 'geolander' ); ?></th><td><?php echo esc_html( $d['pickup_label'] . ' → ' . $d['return_label'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Total / prepayment / balance', 'geolander' ); ?></th><td><?php echo (float) $d['total'] > 0 ? esc_html( self::money( $d['total'] ) . ' / ' . self::money( $d['prepayment'] ) . ' / ' . self::money( $d['balance'] ) ) : '—'; ?></td></tr>
+				<tr><th><?php esc_html_e( 'Total / prepayment / balance', 'geolander' ); ?></th><td><?php echo (float) $d['total'] > 0 ? esc_html( self::money( $d['total'], $d['currency'] ) . ' / ' . self::money( $d['prepayment'], $d['currency'] ) . ' / ' . self::money( $d['balance'], $d['currency'] ) ) : '—'; ?></td></tr>
 			</tbody>
 		</table>
 		<label for="glc-confirmation-preview"><strong><?php esc_html_e( 'Generated confirmation email', 'geolander' ); ?></strong></label>

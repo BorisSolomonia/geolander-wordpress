@@ -227,7 +227,7 @@ class GLC_Pricing {
 			'total'       => round( $total, 2 ),
 			'per_day_avg' => round( $total / $days, 2 ),
 			'breakdown'   => $breakdown,
-			'currency'    => 'USD',
+			'currency'    => class_exists( 'GLC_Currency' ) ? GLC_Currency::base() : 'USD',
 		];
 	}
 

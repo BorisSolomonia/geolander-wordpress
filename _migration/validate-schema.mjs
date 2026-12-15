@@ -230,11 +230,11 @@ for (const path of AI_FILES) {
 		continue;
 	}
 	// "$0", "$0/day", "$0–$0" — any zero-dollar quotation at all.
-	const zeros = body.match(/\$0(?![.\d])/g);
+	const zeros = body.match(/[$\u20ac]0(?![.\d])/g);
 	if (zeros) {
 		err(path, `contains ${zeros.length} zero-price quotation(s) — this file is read verbatim by AI systems`);
 	} else ok();
-	if (/\$\d+–\$0|\$0–/.test(body)) { err(path, 'contains a zero-bounded price range'); } else ok();
+	if (/[$\u20ac]\d+–[$\u20ac]0|[$\u20ac]0–/.test(body)) { err(path, 'contains a zero-bounded price range'); } else ok();
 	// Delivery is charged everywhere except the office (owner, 2026-10-11). These files
 	// are quoted verbatim by AI systems, so a surviving "free airport delivery", an old
 	// Kutaisi/Batumi fee or an unexpanded fee placeholder is a published false statement.
@@ -830,10 +830,10 @@ for (const [label, url] of PAGES.filter(([n]) => n.startsWith('car-'))) {
 		}
 		if (low == null) { ok(); continue; } // no offers node is fine; a mismatched one is not
 		const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
-		const seen = new Set([...text.matchAll(/\$\s?(\d[\d,]*)/g)].map((m) => m[1].replace(/,/g, '')));
+		const seen = new Set([...text.matchAll(/[$\u20ac]\s?(\d[\d,]*(?:\.\d{2})?)/g)].map((m) => Number(m[1].replace(/,/g, ''))));
 		for (const [name, value] of [['lowPrice', low], ['highPrice', high]]) {
 			if (value == null) { ok(); continue; }
-			if (seen.has(String(Math.round(value)))) ok();
+			if (seen.has(Number(value))) ok();
 			else err(label, `${name} ${value} is in the markup but nowhere in the visible text`);
 		}
 	} catch (e) {
@@ -905,7 +905,7 @@ try {
 	else {
 		const html = await res.text();
 		if (!html.includes('glc-long-term-table')) err('long-term', 'rates table did not render');
-		else if (/\$0(?![.\d])/.test(html)) err('long-term', 'page prints a zero price');
+		else if (/[$\u20ac]0(?![.\d])/.test(html)) err('long-term', 'page prints a zero price');
 		else ok();
 		if (!/"@type":\s*"Service"/.test(html)) err('long-term', 'missing Service schema'); else ok();
 	}
@@ -926,7 +926,7 @@ try {
  *   node _migration/validate-schema.mjs <base> --car-grid-shown --long-term-grid-shown */
 const FLAGS = new Set(process.argv.slice(3));
 const visible = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#36;/g, '$');
-const ZERO_PRICE = /\$\s?0(?![.\d])/;
+const ZERO_PRICE = /[$\u20ac]\s?0(?![.\d])/;
 
 console.log('\ncar pages — no season table, handover times asked, no zero fee');
 for (const [label, url] of PAGES.filter(([n]) => n.startsWith('car-'))) {
@@ -951,7 +951,7 @@ for (const [label, url] of PAGES.filter(([n]) => n.startsWith('car-'))) {
 			if (loose.length) err(label, `#${id} lets a visitor choose a place with no stated fee: ${loose.map((m) => m[1]).join(', ')}`); else ok();
 		}
 		const text = visible(html);
-		if (ZERO_PRICE.test(text) || /from\s+\$\s?0(?![.\d])/i.test(text)) err(label, 'page prints a zero amount ("$0" or "from $0")'); else ok();
+		if (ZERO_PRICE.test(text) || /from\s+[$\u20ac]\s?0(?![.\d])/i.test(text)) err(label, 'page prints a zero amount ("$0" or "from $0")'); else ok();
 	} catch (e) {
 		err(label, `fetch failed: ${e.message}`);
 	}
@@ -965,7 +965,7 @@ for (const path of ['/long-term-car-rental-georgia/', '/georgia-airport-rental-c
 		if (res.status === 404) continue; // not every page is published on every copy of the site
 		feePagesRead++;
 		const text = visible(await res.text());
-		if (ZERO_PRICE.test(text) || /from\s+\$\s?0(?![.\d])/i.test(text)) err(path, 'page prints a zero amount ("$0" or "from $0")'); else ok();
+		if (ZERO_PRICE.test(text) || /from\s+[$\u20ac]\s?0(?![.\d])/i.test(text)) err(path, 'page prints a zero amount ("$0" or "from $0")'); else ok();
 		if (/\[geolander_fee/.test(text)) err(path, 'prints a fee placeholder that did not expand'); else ok();
 	} catch (e) {
 		err(path, `fetch failed: ${e.message}`);
@@ -1013,7 +1013,7 @@ try {
 	const malformed = await quote('&pickup_time=9:00');
 	if (malformed.status !== 400 || malformed.body?.code !== 'glc_bad_time') err('quote', `a malformed time answered ${malformed.status} ${malformed.body?.code ?? ''}, expected 400 glc_bad_time`); else ok();
 
-	const sentence = /Pickup or return before (\d\d):(\d\d) or after (\d\d:\d\d)[^.\n]*\./;
+	const sentence = /Pickup or return before (\d\d):(\d\d) or after (\d\d:\d\d)[^\n]*?\.(?=\s|$)/;
 	const texts = {};
 	for (const path of ['/llms.txt', '/pricing.md', '/.well-known/agent-skills/geolander-car-rental/SKILL.md']) texts[path] = (await (await fetch(BASE + path)).text()).match(sentence);
 	const said = Object.values(texts).map((m) => m?.[0] ?? '(nothing)');
@@ -1025,9 +1025,11 @@ try {
 		const minutes = Number(stated[1]) * 60 + Number(stated[2]) - 1;
 		const early = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 		const before = await quote(`&pickup_time=${early}&return_time=${stated[1]}:${stated[2]}`);
-		const fee = Number(exact[1].replace(/,/g, ''));
+		const feeUsd = Number(exact[1].replace(/,/g, ''));
+		const rate = Number(before.body?.exchange_rate?.rate);
+		const fee = before.body?.currency === 'EUR' ? Math.round(100 * feeUsd / rate) / 100 : feeUsd;
 		if (before.status !== 200) err('early-late-fee', `a pickup at ${early} answered ${before.status} ${before.body?.code ?? ''}`);
-		else if (before.body.pickup_time_fee !== fee || before.body.return_time_fee !== 0 || !adds(before.body)) err('early-late-fee', `the texts say $${fee} before ${stated[1]}:${stated[2]}; the quote charges ${before.body.pickup_time_fee} at ${early} and ${before.body.return_time_fee} at ${stated[1]}:${stated[2]}`);
+		else if (before.body.pickup_time_fee !== fee || before.body.return_time_fee !== 0 || !adds(before.body)) err('early-late-fee', `expected ${fee} ${before.body.currency} before ${stated[1]}:${stated[2]} from the published USD ${feeUsd} fee, got ${before.body.pickup_time_fee}`);
 		else ok();
 	} else ok(); // no single amount is stated (cars differ, free, or not decided): nothing to compare
 } catch (e) {

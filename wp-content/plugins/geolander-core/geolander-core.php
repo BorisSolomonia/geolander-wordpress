@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Geolander Core
  * Description: Fleet, places, testimonials, seasonal pricing, booking (WhatsApp / BOG iPay), and structured data for Geolander car rental.
- * Version: 1.24.0
+ * Version: 1.25.0
  * Author: Geolander
  * Text Domain: geolander
  * Requires at least: 6.5
@@ -11,13 +11,17 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'GLC_VERSION', '1.24.0' );
+define( 'GLC_VERSION', '1.25.0' );
 define( 'GLC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'GLC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once GLC_DIR . 'includes/class-glc-cpt.php';
 require_once GLC_DIR . 'includes/class-glc-meta-boxes.php';
 require_once GLC_DIR . 'includes/class-glc-pricing.php';
+require_once GLC_DIR . 'includes/class-glc-exchange-rates.php';
+require_once GLC_DIR . 'includes/class-glc-countries.php';
+require_once GLC_DIR . 'includes/class-glc-currency.php';
+require_once GLC_DIR . 'includes/class-glc-currency-migration.php';
 require_once GLC_DIR . 'includes/class-glc-rental.php';
 require_once GLC_DIR . 'includes/class-glc-access.php';
 require_once GLC_DIR . 'includes/class-glc-web-bot-auth.php';
@@ -74,6 +78,8 @@ add_action( 'plugins_loaded', function () {
 
 add_action( 'plugins_loaded', function () {
 	GLC_CPT::init();
+	GLC_Exchange_Rates::init();
+	GLC_Currency::init();
 	GLC_Meta_Boxes::init();
 	GLC_Rental::init();
 	GLC_Web_Bot_Auth::init();

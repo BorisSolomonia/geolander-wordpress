@@ -430,7 +430,7 @@ class GLC_Partner_Car {
 	/** A car's own fee as words: the amount, "free", or the site standard it falls back to. */
 	public static function fee_text( string $place, $own ): string {
 		if ( is_numeric( $own ) ) {
-			return (float) $own > 0 ? self::money( $own ) : glc_admin_t( 'fee_free' );
+			return (float) $own > 0 ? GLC_Format::money_exact( (float) $own, GLC_Admin_Strings::lang(), 'USD' ) : glc_admin_t( 'fee_free' );
 		}
 		return sprintf( glc_admin_t( 'fee_standard' ), self::standard_text( $place ) );
 	}
@@ -442,7 +442,7 @@ class GLC_Partner_Car {
 		if ( ! is_numeric( $amount ) || (float) $amount < 0 ) {
 			return glc_admin_t( 'fee_undecided' );
 		}
-		return (float) $amount > 0 ? self::money( $amount ) : glc_admin_t( 'fee_free' );
+		return (float) $amount > 0 ? GLC_Format::money_exact( (float) $amount, GLC_Admin_Strings::lang(), 'USD' ) : glc_admin_t( 'fee_free' );
 	}
 
 	/** A car's fees as one flat list: [ place or 'out_of_hours' => stored amount, '' when it has none ]. */

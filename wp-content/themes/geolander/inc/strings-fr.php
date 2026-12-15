@@ -4,6 +4,10 @@
 defined( 'ABSPATH' ) || exit;
 
 return [
+	'currency_due' => 'Devise de paiement : %s. Total à payer : %s ; acompte : %s ; solde à la remise : %s.',
+	'currency_estimate' => 'Les montants en USD sont indicatifs.',
+	'currency_refresh' => 'Rechargez la page et vérifiez le prix et la devise avant de réserver.',
+	'currency_booking_note' => 'La devise et le montant exact à payer figurent dans le devis avant la réservation.',
 	'from' => 'à partir de',
 	'nav_locations' => 'Villes',
 	'nav_where_drive' => 'Où vous pouvez rouler',
@@ -71,7 +75,7 @@ return [
 	'whats_next_title'   => 'Et ensuite ?',
 	'whats_next_text'    => 'Confirmation sous 30 minutes (09h00–22h00). Un prépaiement de 10 % confirme la réservation.',
 
-	'pricing_title'   => 'Tarifs saisonniers (USD/jour)',
+	'pricing_title'   => 'Tarifs journaliers saisonniers',
 	'season'          => 'Saison',
 	'days_label'      => 'jours',
 
@@ -217,7 +221,7 @@ return [
 	'front_seo_description' => '%1$s. Geolander, au cœur de Tbilissi (%2$s).',
 	'city_seo_title'       => 'Location de voiture à %s, Géorgie (pays) — sans caution, assurance incluse',
 	'city_seo_description' => 'Louez une 4x4 ou AWD précise livrée à %s, en Géorgie (pays). Sans caution, assurance tous risques incluse, photos réelles de la voiture que vous recevrez, assistance WhatsApp 24/7.',
-	'longterm_table_title' => 'Tarifs longue durée selon la durée de location (USD par jour)',
+	'longterm_table_title' => 'Tarifs journaliers selon la durée de location',
 	'longterm_vehicle'     => 'Véhicule',
 	'longterm_season'      => 'Saison',
 	'longterm_tier_short'  => '1–2 jours',
@@ -233,7 +237,7 @@ return [
 	// Evidence-led rental planning; business facts come from live settings.
 	'arrival_title' => 'Comparer les frais de livraison aux aéroports',
 	'arrival_intro' => 'Avant de choisir Tbilissi, Koutaïssi ou Batoumi, comparez les économies sur les vols aux frais de livraison du véhicule. Ce tableau utilise les tarifs actuels du formulaire de réservation.',
-	'arrival_caption' => 'Livraison du véhicule en USD — location en supplément',
+	'arrival_caption' => 'Livraison du véhicule — location en supplément',
 	'arrival_airport' => 'Aéroport',
 	'arrival_one_way' => 'Prise en charge OU retour',
 	'arrival_round_trip' => 'Prise en charge ET retour',
@@ -258,7 +262,7 @@ return [
 	'news_index_title' => 'Événements en Géorgie et actualités voyage',
 	'news_index_intro' => 'Ce qui se passe en Géorgie, quand et où, comment s\'y rendre et si une voiture en vaut la peine. Écrit par ceux qui roulent sur ces routes.',
 	'news_published' => 'Publié le %s',
-	'rates_title' => 'Tarifs par saison et durée de location (USD par jour)',
+	'rates_title' => 'Tarifs journaliers par saison et durée de location',
 	'planner_title' => 'Préparer un road trip en Géorgie',
 	'planner_description' => 'Quand louer une voiture en Géorgie ? Préparez une arrivée tardive, comparez les frais de livraison et les routes vers Kazbegi, la Svanétie et la Touchétie.',
 	'planner_kicker' => 'LE VOYAGE D’ABORD',
@@ -273,7 +277,7 @@ return [
 	'planner_return' => 'Aéroport de restitution',
 	'planner_build' => 'Créer ma fiche',
 	'planner_brief' => 'Votre point de départ',
-	'planner_delivery_only' => 'Livraison + retour (USD ; location en supplément)',
+	'planner_delivery_only' => 'Livraison + retour (location en supplément)',
 	'planner_cost_note' => 'Il s’agit des frais de livraison Geolander, pas du prix total de la location ou du voyage. Location, vols, carburant et autres dépenses s’ajoutent. Demandez un devis pour vos dates et confirmez l’heure de remise, la disponibilité et le montant final avant de payer.',
 	'planner_confirm_fee' => 'À confirmer avec nous',
 	'planner_copy' => 'Copier ma fiche de voyage',

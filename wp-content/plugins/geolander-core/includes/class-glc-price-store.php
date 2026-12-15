@@ -753,6 +753,9 @@ class GLC_Price_Store {
 	 *                        or `glc_store_failed` when the database refused (rolled back).
 	 */
 	public static function write_batch( array $items, array $ctx = [] ) {
+		if ( class_exists( 'GLC_Currency' ) && get_option( 'glc_currency_migration_lock' ) ) {
+			return new WP_Error( 'glc_currency_migration', __( 'A currency migration is running. Reload the editor before saving prices.', 'geolander' ) );
+		}
 		$ctx = self::context( $ctx );
 		if ( is_wp_error( $ctx ) ) {
 			return $ctx;
@@ -1212,7 +1215,7 @@ class GLC_Price_Store {
 			return self::error( 'err_fee', 'err_fee_decimals', [ $name ], [ 'place' => $place ] );
 		}
 		if ( null !== $max && $amount[0] > $max ) {
-			return self::error( 'err_fee', 'err_fee_high', [ $name, self::money( $amount[0] ), self::money( $max ) ], [ 'place' => $place ] );
+			return self::error( 'err_fee', 'err_fee_high', [ $name, GLC_Format::money_exact( $amount[0], GLC_Admin_Strings::lang(), 'USD' ), GLC_Format::money_exact( $max, GLC_Admin_Strings::lang(), 'USD' ) ], [ 'place' => $place ] );
 		}
 		return null;
 	}

@@ -12,7 +12,11 @@ _migration/fleet-import-raw/
 # Production host secrets and persistent runtime data
 .env.host
 data/
+!wp-content/plugins/geolander-core/data/
+!wp-content/plugins/geolander-core/data/territory-containment.json
+!wp-content/plugins/geolander-core/data/LICENSE-UNICODE.txt
 .secrets
+_migration/backups/
 
 # Secrets: BrowserStack and any other local credentials. Added 2026-10-08
 # after .claude/.env was found untracked but NOT ignored, which is one

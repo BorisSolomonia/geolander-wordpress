@@ -15,9 +15,9 @@ return [
 	'setting_handover_default_time_help' => 'Used for requests from apps and AI assistants that send dates without times. The booking form on a car page also opens with this time in both fields.',
 
 	'settings_section_limits'            => 'Limits on what can be saved for a car',
-	'setting_rate_min_plausible'         => 'Lowest price per day a table may hold (USD)',
+	'setting_rate_min_plausible'         => 'Lowest price per day a table may hold (EUR)',
 	'setting_rate_min_plausible_help'    => 'A number: a lower price is refused when a table is saved. 0 or empty: no lower limit; a price must still be above zero.',
-	'setting_rate_max_plausible'         => 'Highest price per day a table may hold (USD)',
+	'setting_rate_max_plausible'         => 'Highest price per day a table may hold (EUR)',
 	'setting_rate_max_plausible_help'    => 'A number: a higher price is refused; this catches a supplier\'s "do not book" price. 0: every price is refused. Empty: no upper limit.',
 	'setting_fee_max_plausible'          => 'Highest delivery or handover fee one car may have (USD)',
 	'setting_fee_max_plausible_help'     => 'A number: a higher fee on a car is refused. 0: a car\'s own fee can only be "free". Empty: no upper limit.',

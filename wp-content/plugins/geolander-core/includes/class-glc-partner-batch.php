@@ -74,6 +74,7 @@ class GLC_Partner_Batch {
 	 * @return string the plan's name
 	 */
 	public static function keep( array $plan ): string {
+		$plan['currency'] = GLC_Currency::base();
 		$token   = wp_generate_uuid4();
 		$minutes = GLC_Settings::get( 'plan_keep_minutes' );
 		set_transient( self::key( $token ), $plan + [ 'items' => [], 'stops' => [] ], MINUTE_IN_SECONDS * ( is_numeric( $minutes ) && (int) $minutes > 0 ? (int) $minutes : 1 ) );
@@ -83,7 +84,8 @@ class GLC_Partner_Batch {
 	/** A plan this person made on this screen; null for anything else, another person's plan included. */
 	public static function get( string $token, string $source ): ?array {
 		$plan = '' === $token ? false : get_transient( self::key( $token ) );
-		return is_array( $plan ) && ( $plan['source'] ?? '' ) === $source ? $plan : null;
+		return is_array( $plan ) && ( $plan['source'] ?? '' ) === $source
+			&& ( $plan['currency'] ?? 'USD' ) === GLC_Currency::base() ? $plan : null;
 	}
 
 	public static function drop( string $token ): void {

@@ -14,6 +14,8 @@
 	if (!fromEl || !toEl || !pickupEl || !returnEl || !pickupTimeEl || !returnTimeEl || !submit) return;
 
 	var current = null;
+	var currencyContext = null;
+	var currencyReady = !window.glcCurrency;
 	var busy = false; // guards BOTH the submit button and the sticky-bar CTA
 	var quoteVersion = 0, quoteController = null;
 	// The lines a customer sees must add up to the total they see. Half a cent is
@@ -35,7 +37,8 @@
 		return Math.abs(sum - Number(q.total)) <= HALF_CENT;
 	}
 
-	function fmtMoney(value) {
+	function fmtMoney(value, currency) {
+		if (window.glcCurrency) return window.glcCurrency.format(value, currency || (current && current.currency) || cfg.base || 'EUR');
 		var rules = cfg.fmt || {};
 		var number = Number(value) || 0;
 		var amount = (Math.abs(number - Math.round(number)) < 0.001 ? Math.round(number).toString() : number.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, rules.sep || ',');
@@ -61,17 +64,23 @@
 	function setError(msg) {
 		errEl.textContent = msg || '';
 		errEl.hidden = !msg;
-		if (msg) lines.hidden = true;
+		if (msg) {
+			lines.hidden = true;
+			if ($('glc-b-currency')) $('glc-b-currency').textContent = cfg.i18n.currencyBookingNote || '';
+			if ($('glc-bar-total')) $('glc-bar-total').textContent = '';
+		}
 		submit.disabled = busy || !current || !!msg;
 	}
 
 	function refresh() {
+		if (!currencyReady) { submit.disabled = true; return; }
 		var from = fromEl.value, to = toEl.value;
 		var version = ++quoteVersion;
 		if (quoteController) quoteController.abort();
 		quoteController = new AbortController();
 		current = null;
 		lines.hidden = true;
+		if ($('glc-b-currency')) $('glc-b-currency').textContent = cfg.i18n.currencyBookingNote || '';
 		setError('');
 		if (barDates) barDates.textContent = '';
 		if ($('glc-bar-total')) $('glc-bar-total').textContent = '';
@@ -80,12 +89,18 @@
 		var pickupTime = timeOf(pickupTimeEl), returnTime = timeOf(returnTimeEl);
 		if (!pickupTime || !returnTime) { setError(cfg.i18n.timeError); return; }
 		submit.disabled = true;
-		fetch(cfg.restQuote + '?car=' + cfg.carId + '&from=' + from + '&to=' + to + '&pickup=' + encodeURIComponent(pickupEl.value) + '&return=' + encodeURIComponent(returnEl.value) + '&pickup_time=' + encodeURIComponent(pickupTime) + '&return_time=' + encodeURIComponent(returnTime), { signal: quoteController.signal })
+		fetch(cfg.restQuote + '?car=' + cfg.carId + '&from=' + from + '&to=' + to + '&pickup=' + encodeURIComponent(pickupEl.value) + '&return=' + encodeURIComponent(returnEl.value) + '&pickup_time=' + encodeURIComponent(pickupTime) + '&return_time=' + encodeURIComponent(returnTime) + (currencyContext && currencyContext.token ? '&currency_context=' + encodeURIComponent(currencyContext.token) : ''), { signal: quoteController.signal, cache: 'no-store', credentials: 'same-origin' })
 			.then(function (r) { return r.ok ? r.json() : Promise.reject(); })
 			.then(function (q) {
 				if (version !== quoteVersion) return;
 				if (!linesAddUp(q)) { setError(cfg.i18n.quoteError); return; }
 				current = q;
+				var due = q.settlement || q;
+				var note = $('glc-b-currency');
+				if (note && cfg.i18n.currencyDue) {
+					var values = [due.currency, fmtMoney(due.total, due.currency), fmtMoney(due.prepayment, due.currency), fmtMoney(due.balance, due.currency)];
+					note.textContent = (q.currency !== due.currency ? cfg.i18n.currencyEstimate + ' ' : '') + cfg.i18n.currencyDue.replace(/%s/g, function () { return values.shift(); });
+				}
 				// Reflect only the most recently requested server-priced quote.
 				var days = $('glc-b-days');
 				if (days) days.textContent = q.days;
@@ -149,7 +164,9 @@
 				pickup_time: timeOf(pickupTimeEl),
 				return_time: timeOf(returnTimeEl),
 				name: nameEl.value.trim(),
-				email: emailEl.value.trim()
+				email: emailEl.value.trim(),
+				quote_token: submittedQuote.quote_token,
+				currency_context: currencyContext && currencyContext.token ? currencyContext.token : undefined
 			})
 		})
 			.then(function (r) { return r.ok ? r.json() : Promise.reject(); })
@@ -162,14 +179,14 @@
 				// Conversion tracking: GA4 event always, Ads conversion when configured.
 				if (typeof window.gtag === 'function') {
 					window.gtag('event', 'booking_request', {
-						currency: 'USD',
+						currency: submittedQuote.currency || cfg.base || 'EUR',
 						value: submittedQuote.total,
 						car: cfg.carId
 					});
 					if (cfg.adsSendTo) {
 						window.gtag('event', 'conversion', {
 							send_to: cfg.adsSendTo,
-							currency: 'USD',
+							currency: submittedQuote.currency || cfg.base || 'EUR',
 							value: submittedQuote.total,
 							transaction_id: res.reference
 						});
@@ -181,8 +198,8 @@
 			.catch(function () {
 				if (win) win.close();
 				busy = false;
-				submit.disabled = false;
-				setError(cfg.i18n.quoteError);
+				current = null;
+				setError(cfg.i18n.currencyRefresh || cfg.i18n.quoteError);
 			});
 	}
 
@@ -207,5 +224,20 @@
 			if (current) { e.preventDefault(); checkout(); }
 		});
 	}
-	refresh();
+	if (window.glcCurrency) {
+		submit.disabled = true;
+		window.glcCurrency.ready.then(function (context) {
+			currencyContext = context;
+			currencyReady = true;
+			[pickupEl, returnEl].forEach(function (select) {
+				Array.from(select.options).forEach(function (option) {
+					var location = cfg.locations[option.value];
+					if (!location || location.state !== 'priced') return;
+					var amount = window.glcCurrency.convert(location.fee, 'USD', context.currency, context.fx);
+					option.textContent = location.label + ' \u00b7 +' + fmtMoney(amount === null ? location.fee : amount, amount === null ? 'USD' : context.currency);
+				});
+			});
+			refresh();
+		});
+	} else { refresh(); }
 })();

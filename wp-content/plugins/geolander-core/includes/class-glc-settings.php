@@ -435,7 +435,7 @@ class GLC_Settings {
 			],
 			__( 'Payments', 'geolander' ) => [
 				'payment_provider'  => __( 'Payment provider (empty = WhatsApp requests, "bog_ipay" = BOG iPay)', 'geolander' ),
-				'payment_currency'  => __( 'Currency', 'geolander' ),
+				'payment_currency'  => __( 'Legacy bank settlement currency (does not change rental prices)', 'geolander' ),
 				'bog_client_id'     => __( 'BOG iPay client ID', 'geolander' ),
 				'bog_client_secret' => __( 'BOG iPay client secret', 'geolander' ),
 			] + self::labels( [ 'partner_email_copy' ] ),

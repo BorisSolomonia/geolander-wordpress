@@ -56,7 +56,7 @@ class GLC_Rental {
 
 	public static function init(): void {
 		add_action( 'template_redirect', [ __CLASS__, 'redirect_duplicate_fleet' ], 0 );
-		add_shortcode( 'geolander_fee', [ __CLASS__, 'fee_shortcode' ] );
+		add_shortcode( 'geolander_fee', static fn( $atts ) => self::fee_shortcode( $atts, true ) );
 	}
 
 	/** Every place with its charge and state: the site's, or one car's when a car is named. */
@@ -81,13 +81,13 @@ class GLC_Rental {
 	 * the fleet ("from $80" when cars differ). A fee that is not set prints
 	 * "confirm with us", never a zero and never "free".
 	 */
-	public static function fee_shortcode( $atts ): string {
+	public static function fee_shortcode( $atts, bool $html = false ): string {
 		$place = sanitize_key( (string) ( shortcode_atts( [ 'place' => '' ], $atts, 'geolander_fee' )['place'] ) );
 		if ( ! self::valid_location( $place ) ) {
 			return '';
 		}
 		$car_id = self::page_car();
-		return self::fee_text( $car_id ? self::exact( self::place_amount( $place, $car_id ) ) : self::fee_summary( $place ) );
+		return self::fee_text( $car_id ? self::exact( self::place_amount( $place, $car_id ) ) : self::fee_summary( $place ), 'free', $html );
 	}
 
 	/** The car whose page this is, or null anywhere else: decides "this car's fee" against "the fleet's". */
@@ -99,18 +99,19 @@ class GLC_Rental {
 	 * A charge in the visitor's language, from its state and amount. $free_key is
 	 * the word for "free" where a table has its own ("Included").
 	 */
-	public static function fee_text( array $fee, string $free_key = 'free' ): string {
+	public static function fee_text( array $fee, string $free_key = 'free', bool $html = false ): string {
+		$money = $html ? GLC_Format::money_html( (float) $fee['fee'], null, 'USD' ) : GLC_Format::money_exact( (float) $fee['fee'], null, 'USD' );
 		switch ( $fee['state'] ) {
 			case 'free':
-				return glc_ui( $free_key );
+				return $html ? esc_html( glc_ui( $free_key ) ) : glc_ui( $free_key );
 			case 'priced':
-				return GLC_Format::money_exact( (float) $fee['fee'] );
+				return $money;
 			case 'from':
-				return sprintf( glc_ui( 'fee_from' ), GLC_Format::money_exact( (float) $fee['fee'] ) );
+				return sprintf( $html ? esc_html( glc_ui( 'fee_from' ) ) : glc_ui( 'fee_from' ), $money );
 			case 'free_or_from':
-				return sprintf( glc_ui( 'fee_free_or_from' ), GLC_Format::money_exact( (float) $fee['fee'] ) );
+				return sprintf( $html ? esc_html( glc_ui( 'fee_free_or_from' ) ) : glc_ui( 'fee_free_or_from' ), $money );
 		}
-		return glc_ui( 'planner_confirm_fee' );
+		return $html ? esc_html( glc_ui( 'planner_confirm_fee' ) ) : glc_ui( 'planner_confirm_fee' );
 	}
 
 	/**
@@ -129,7 +130,7 @@ class GLC_Rental {
 		$free  = [];
 		foreach ( self::SENTENCE_NAMES as $key => $name ) {
 			$fee   = $car_id ? self::exact( self::place_amount( $key, $car_id ) ) : self::fee_summary( $key );
-			$money = GLC_Format::money_exact( (float) $fee['fee'], 'en' );
+			$money = GLC_Format::money_exact( (float) $fee['fee'], 'en', 'USD' );
 			if ( 'free' === $fee['state'] ) {
 				$free[] = $name;
 			} elseif ( 'priced' === $fee['state'] ) {
@@ -158,7 +159,7 @@ class GLC_Rental {
 			return '';
 		}
 		$fee   = $car_id ? self::exact( self::out_of_hours_fee( $car_id ) ) : self::out_of_hours_summary();
-		$money = GLC_Format::money_exact( (float) $fee['fee'], 'en' );
+		$money = GLC_Format::money_exact( (float) $fee['fee'], 'en', 'USD' );
 		$when  = sprintf( 'Pickup or return before %s or after %s', $window[0], $window[1] );
 		switch ( $fee['state'] ) {
 			case 'free':
@@ -281,13 +282,13 @@ class GLC_Rental {
 	 * its page, the fleet's elsewhere. Empty when there is nothing true to print
 	 * (not decided for that car, or for any car), so the caller leaves the line out.
 	 */
-	public static function out_of_hours_text( ?int $car_id = null ): string {
+	public static function out_of_hours_text( ?int $car_id = null, bool $html = false ): string {
 		if ( $car_id ) {
 			$amount = self::out_of_hours_fee( $car_id );
-			return null === $amount ? '' : self::fee_text( self::exact( $amount ) );
+			return null === $amount ? '' : self::fee_text( self::exact( $amount ), 'free', $html );
 		}
 		$summary = self::out_of_hours_summary();
-		return 'unknown' === $summary['state'] && ! $summary['known'] ? '' : self::fee_text( $summary );
+		return 'unknown' === $summary['state'] && ! $summary['known'] ? '' : self::fee_text( $summary, 'free', $html );
 	}
 
 	/* ------------------------------------------------------------- the quote */
@@ -305,7 +306,7 @@ class GLC_Rental {
 	 *                             time that is not HH:MM, `glc_fee_unknown` when
 	 *                             a charge this request needs is not decided.
 	 */
-	public static function quote( int $car_id, string $from, string $to, string $pickup, string $return, ?string $pickup_time = null, ?string $return_time = null ) {
+	public static function quote( int $car_id, string $from, string $to, string $pickup, string $return, ?string $pickup_time = null, ?string $return_time = null, ?array $exchange_rate = null ) {
 		if ( ! self::valid_location( $pickup ) || ! self::valid_location( $return ) ) {
 			return null;
 		}
@@ -338,11 +339,34 @@ class GLC_Rental {
 			return self::fee_unknown();
 		}
 
+		// Existing delivery/early-late amounts remain USD. Only rental rates were
+		// re-denominated. Never add a USD fee directly to a EUR rental subtotal.
+		$usd_fees = [
+			'pickup_fee' => $pickup_fee,
+			'return_fee' => $return_fee,
+			'pickup_time_fee' => $pickup_time_fee,
+			'return_time_fee' => $return_time_fee,
+		];
+		if ( 'EUR' === $base['currency'] ) {
+			$fees = [ &$pickup_fee, &$return_fee, &$pickup_time_fee, &$return_time_fee ];
+			if ( max( $pickup_fee, $return_fee, $pickup_time_fee, $return_time_fee ) > 0 ) {
+				$exchange_rate ??= GLC_Exchange_Rates::current();
+				if ( ! GLC_Exchange_Rates::valid( $exchange_rate ) ) {
+					return new WP_Error( 'glc_exchange_unavailable', __( 'An exchange rate is unavailable for the USD handover fees. Please ask us for a quote or try again later.', 'geolander' ), [ 'status' => 503 ] );
+				}
+				foreach ( $fees as &$fee ) {
+					$fee = GLC_Currency::convert( $fee, 'USD', 'EUR', $exchange_rate );
+				}
+				unset( $fee );
+			}
+		}
 		$rental     = (float) $base['total'];
 		$total      = round( $rental + $pickup_fee + $return_fee + $pickup_time_fee + $return_time_fee, 2 );
 		$prepayment = round( $total * ( (float) GLC_Settings::get( 'prepayment_percent', 10 ) / 100 ), 2 );
 
 		return array_merge( $base, [
+			'exchange_rate'   => $exchange_rate,
+			'usd_fees'        => $usd_fees,
 			'rental_total'    => $rental,
 			'pickup'          => $pickup,
 			'pickup_label'    => self::location_label( $pickup ),

@@ -71,7 +71,11 @@ class GLC_Admin_Strings {
 	/** One string. A key missing in the reader's language falls back to English, then to the key itself. */
 	public static function t( string $key, ?string $lang = null ): string {
 		$lang = $lang ?? self::lang();
-		return self::catalogue( $lang )[ $key ] ?? self::catalogue( self::DEFAULT_LANG )[ $key ] ?? $key;
+		$text = self::catalogue( $lang )[ $key ] ?? self::catalogue( self::DEFAULT_LANG )[ $key ] ?? $key;
+		if ( in_array( $key, [ 'metabox_pricing_title', 'setting_rate_min_plausible', 'setting_rate_max_plausible', 'bulk_delta' ], true ) ) {
+			$text = str_replace( 'EUR', class_exists( 'GLC_Currency' ) ? GLC_Currency::base() : 'USD', $text );
+		}
+		return $text;
 	}
 
 	/** "Mar 1" / "1 მარ": a day of the year in the reader's language, from a stored MM-DD. */

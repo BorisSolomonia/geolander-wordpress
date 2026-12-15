@@ -27,10 +27,7 @@ class GLC_Settings {
 	// The dated facts ask the display time zone what day it is; this test's clock is the one pinned above.
 	public static function local_time( $moment, $format = 'Y-m-d H:i' ) { return current_time( $format ); }
 }
-class GLC_Format {
-	public static function money( $value ) { return '$' . $value; }
-	public static function money_exact( $value ) { return '$' . $value; }
-}
+require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-format.php';
 require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-rental.php';
 require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-vehicle-evidence.php';
 require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-trip-tools.php';

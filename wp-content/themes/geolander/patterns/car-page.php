@@ -43,9 +43,9 @@ $glc_drive = get_post_meta( $glc_id, 'glc_drivetrain', true );
 				</div>
 				<?php if ( $glc_rate_low > 0 ) : ?>
 					<p class="glc-card-price" style="margin:0;">
-						<span class="glc-price"><?php echo esc_html( glc_t( 'from' ) ); ?> <?php echo esc_html( GLC_Format::money( $glc_rate_low ) ); ?><span class="glc-price-unit"><?php echo esc_html( glc_t( 'per_day' ) ); ?></span></span>
+						<span class="glc-price"><?php echo esc_html( glc_t( 'from' ) ); ?> <?php echo GLC_Format::money_html( $glc_rate_low ); ?><span class="glc-price-unit"><?php echo esc_html( glc_t( 'per_day' ) ); ?></span></span>
 						<?php if ( $glc_rate_high > $glc_rate_low ) : ?>
-							<span style="color:var(--glc-stone);font-size:0.85rem;">· <?php echo esc_html( sprintf( glc_t( 'price_range_sentence' ), GLC_Format::money( $glc_rate_low ), GLC_Format::money( $glc_rate_high ) ) ); ?></span>
+							<span style="color:var(--glc-stone);font-size:0.85rem;">· <?php echo GLC_Format::money_pattern( glc_t( 'price_range_sentence' ), $glc_rate_low, $glc_rate_high ); ?></span>
 						<?php endif; ?>
 					</p>
 				<?php endif; ?>

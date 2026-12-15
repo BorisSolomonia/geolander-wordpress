@@ -10,7 +10,8 @@ function get_the_ID() { return 1; }
 function get_post_meta( ...$args ) { return [ [ 'label' => 'Test season', 'rates' => $GLOBALS['rates'] ] ]; }
 function esc_html( $s ) { return htmlspecialchars( $s ); }
 class GLC_Pricing { const TIERS = [ 'd1_2', 'd3_4' ]; const TIER_LABELS = [ '1–2', '3–4' ]; }
-class GLC_Format { public static function money( $n ) { return '$' . $n; } }
+function esc_attr( $s ) { return esc_html( $s ); }
+require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-format.php';
 require __DIR__ . '/../wp-content/plugins/geolander-core/includes/class-glc-blocks.php';
 $html = GLC_Blocks::price_table();
 if ( str_contains( $html, '$0' ) || ! str_contains( $html, '$40' ) ) { throw new Exception( 'Unpriced tiers must not advertise zero; valid rate must remain.' ); }

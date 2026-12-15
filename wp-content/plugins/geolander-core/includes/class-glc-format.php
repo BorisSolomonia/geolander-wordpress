@@ -11,7 +11,8 @@
  * Deliberately does NOT use PHP's intl NumberFormatter: the ext-intl extension
  * is not present in the wordpress:php8.3-apache image, so intl calls would fatal
  * in production. These rules are a small, explicit table instead — the site has
- * seven known locales and one currency, so a full ICU dependency buys nothing.
+	 * seven known locales. Source denominations are explicit and conversion lives
+	 * in GLC_Currency, separate from this formatter.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -42,9 +43,9 @@ class GLC_Format {
 		return self::RULES[ $locale ] ?? self::RULES[ self::FALLBACK ];
 	}
 
-	/** Currency symbol for the configured currency (USD unless changed). */
-	private static function symbol(): string {
-		$currency = class_exists( 'GLC_Settings' ) ? GLC_Settings::get( 'payment_currency', 'USD' ) : 'USD';
+	/** Explicit source currency, otherwise the canonical rental denomination. */
+	private static function symbol( ?string $currency = null ): string {
+		$currency ??= class_exists( 'GLC_Currency' ) ? GLC_Currency::base() : ( class_exists( 'GLC_Settings' ) ? GLC_Settings::get( 'payment_currency', 'USD' ) : 'USD' );
 		return [ 'USD' => '$', 'EUR' => '€', 'GEL' => '₾', 'GBP' => '£' ][ $currency ] ?? $currency;
 	}
 
@@ -55,23 +56,35 @@ class GLC_Format {
 	}
 
 	/** A price, e.g. "$1,234" (en) or "1 234 $" (fr/ka/ru). */
-	public static function money( float $value, ?string $locale = null ): string {
+	public static function money( float $value, ?string $locale = null, ?string $currency = null ): string {
 		$r      = self::rules( $locale );
 		$amount = self::number( $value, $locale );
-		$symbol = self::symbol();
+		$symbol = self::symbol( $currency );
 		return $r['sym_before'] ? $symbol . $amount : $amount . ' ' . $symbol;
 	}
 
 	/** Money that preserves cents when a calculated amount is not a whole unit. */
-	public static function money_exact( float $value, ?string $locale = null ): string {
+	public static function money_exact( float $value, ?string $locale = null, ?string $currency = null ): string {
 		if ( abs( $value - round( $value ) ) < 0.001 ) {
-			return self::money( $value, $locale );
+			return self::money( $value, $locale, $currency );
 		}
 		$r       = self::rules( $locale );
 		$decimal = in_array( $locale ?: ( class_exists( 'GLC_I18n' ) ? GLC_I18n::locale() : self::FALLBACK ), [ 'ka', 'ru', 'uk', 'fr' ], true ) ? ',' : '.';
 		$amount  = number_format( $value, 2, $decimal, $r['sep'] );
-		$symbol  = self::symbol();
+		$symbol  = self::symbol( $currency );
 		return $r['sym_before'] ? $symbol . $amount : $amount . ' ' . $symbol;
+	}
+
+	/** Safe visible markup. Immutable source amounts prevent repeated hydration converting twice. */
+	public static function money_html( float $value, ?string $locale = null, ?string $currency = null ): string {
+		$currency ??= class_exists( 'GLC_Currency' ) ? GLC_Currency::base() : 'USD';
+		return '<span data-glc-money="' . esc_attr( (string) $value ) . '" data-currency="' . esc_attr( $currency ) . '">'
+			. esc_html( self::money_exact( $value, $locale, $currency ) ) . '</span>';
+	}
+
+	/** Escape translated sentence text while retaining the controlled price spans. */
+	public static function money_pattern( string $pattern, float ...$amounts ): string {
+		return sprintf( esc_html( $pattern ), ...array_map( [ __CLASS__, 'money_html' ], $amounts ) );
 	}
 
 	/** An ISO Y-m-d date rendered per locale; returns input unchanged if unparseable. */
@@ -110,7 +123,7 @@ class GLC_Format {
 	/** Headline range rendered for the active locale, e.g. "$28 – $120". */
 	public static function range_display( ?string $locale = null ): string {
 		[ $low, $high ] = self::range();
-		return self::money( $low, $locale ) . ' – ' . self::money( $high, $locale );
+		return self::money_exact( $low, $locale ) . ' – ' . self::money_exact( $high, $locale );
 	}
 
 	/** The rules the front-end JS needs so client-side updates match the server. */

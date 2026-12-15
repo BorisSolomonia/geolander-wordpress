@@ -38,6 +38,7 @@ class GLC_Booking {
 			'permission_callback' => '__return_true',
 			'args'                => [
 				'car'  => [ 'required' => true, 'type' => 'integer' ],
+				'currency_context' => [ 'required' => false, 'type' => 'string', 'maxLength' => 2048 ],
 				'from' => [ 'required' => true, 'type' => 'string', 'maxLength' => 10 ],
 				'to'   => [ 'required' => true, 'type' => 'string', 'maxLength' => 10 ],
 				'pickup' => [ 'required' => false, 'type' => 'string', 'maxLength' => 32, 'default' => GLC_Rental::DEFAULT_PICKUP ],
@@ -53,6 +54,8 @@ class GLC_Booking {
 			'permission_callback' => '__return_true',
 			'args'                => [
 				'car'  => [ 'required' => true, 'type' => 'integer' ],
+				'currency_context' => [ 'required' => false, 'type' => 'string', 'maxLength' => 2048 ],
+				'quote_token' => [ 'required' => false, 'type' => 'string', 'maxLength' => 64 ],
 				'from' => [ 'required' => true, 'type' => 'string', 'maxLength' => 10 ],
 				'to'   => [ 'required' => true, 'type' => 'string', 'maxLength' => 10 ],
 				'name'   => [ 'required' => true, 'type' => 'string', 'maxLength' => 120 ],
@@ -83,6 +86,13 @@ class GLC_Booking {
 	}
 
 	private static function validate( WP_REST_Request $req ): array|WP_Error {
+		$currency_context = null;
+		if ( null !== $req['currency_context'] ) {
+			$currency_context = GLC_Currency::read_context( (string) $req['currency_context'] );
+			if ( ! $currency_context ) {
+				return GLC_Currency::expired();
+			}
+		}
 		$car_id = (int) $req['car'];
 		$post   = get_post( $car_id );
 		if ( ! $post || 'car' !== $post->post_type || 'publish' !== $post->post_status ) {
@@ -104,13 +114,16 @@ class GLC_Booking {
 		foreach ( [ 'pickup_time', 'return_time' ] as $field ) {
 			$times[ $field ] = null === $req[ $field ] ? null : self::time_as_sent( $req[ $field ] );
 		}
-		$quote = GLC_Rental::quote( $car_id, $from, $to, $pickup, $return, $times['pickup_time'], $times['return_time'] );
+		$quote = GLC_Rental::quote( $car_id, $from, $to, $pickup, $return, $times['pickup_time'], $times['return_time'], $currency_context['fx'] ?? null );
 		if ( is_wp_error( $quote ) ) {
 			return $quote; // glc_bad_time or glc_fee_unknown, both 400
 		}
 		if ( ! $quote ) {
 			return new WP_Error( 'glc_no_quote', __( 'Could not price these dates.', 'geolander' ), [ 'status' => 400 ] );
 		}
+		$quote = GLC_Currency::present( $quote, $currency_context );
+		$quote_token = GLC_Currency::quote_token( $car_id, $from, $to, $quote );
+		$quote['quote_token'] = $quote_token;
 		return [ 'car_id' => $car_id, 'post' => $post, 'from' => $from, 'to' => $to, 'pickup' => $pickup, 'return' => $return, 'quote' => $quote ];
 	}
 
@@ -175,6 +188,12 @@ class GLC_Booking {
 		$ctx = self::validate( $req );
 		if ( is_wp_error( $ctx ) ) {
 			return $ctx;
+		}
+		// Legacy machine clients receive canonical quotes. A browser using a
+		// visitor context must prove it reviewed precisely this quote first.
+		if ( ( null !== $req['currency_context'] || null !== $req['quote_token'] )
+			&& ! hash_equals( $ctx['quote']['quote_token'], (string) $req['quote_token'] ) ) {
+			return GLC_Currency::expired();
 		}
 		$name  = sanitize_text_field( (string) $req['name'] );
 		$email = sanitize_email( (string) $req['email'] );

@@ -162,6 +162,14 @@ class GLC_Quote_Check {
 			if ( null === $place || null === $time ) {
 				return null;
 			}
+			if ( class_exists( 'GLC_Currency' ) && 'EUR' === GLC_Currency::base() && max( $place, $time ) > 0 ) {
+				$fx = GLC_Exchange_Rates::current();
+				$place = GLC_Currency::convert( $place, 'USD', 'EUR', $fx );
+				$time = GLC_Currency::convert( $time, 'USD', 'EUR', $fx );
+				if ( null === $place || null === $time ) {
+					return null;
+				}
+			}
 			$sum += $place + $time;
 		}
 		return round( $sum, 2 );

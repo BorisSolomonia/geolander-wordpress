@@ -14,7 +14,7 @@ return [
 	'bulk_mode_adjust'       => 'Adjust the prices each car already has',
 	'bulk_mode_adjust_help'  => 'Each car keeps its own seasons. Every price is multiplied by the factor, then the amount is added. Leave either one empty to skip it.',
 	'bulk_factor'            => 'Multiply by',
-	'bulk_delta'             => 'then add (USD)',
+	'bulk_delta'             => 'then add (EUR)',
 	'bulk_round'             => 'Round to whole dollars',
 	'bulk_fees_heading'      => 'Delivery and handover fees',
 	'bulk_use_delivery'      => 'Change delivery fees',
