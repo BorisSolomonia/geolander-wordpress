@@ -341,13 +341,14 @@ class GLC_Rental {
 
 		// Existing delivery/early-late amounts remain USD. Only rental rates were
 		// re-denominated. Never add a USD fee directly to a EUR rental subtotal.
-		$usd_fees = [
-			'pickup_fee' => $pickup_fee,
-			'return_fee' => $return_fee,
-			'pickup_time_fee' => $pickup_time_fee,
-			'return_time_fee' => $return_time_fee,
-		];
+		$currency_data = [];
 		if ( 'EUR' === $base['currency'] ) {
+			$currency_data['usd_fees'] = [
+				'pickup_fee' => $pickup_fee,
+				'return_fee' => $return_fee,
+				'pickup_time_fee' => $pickup_time_fee,
+				'return_time_fee' => $return_time_fee,
+			];
 			$fees = [ &$pickup_fee, &$return_fee, &$pickup_time_fee, &$return_time_fee ];
 			if ( max( $pickup_fee, $return_fee, $pickup_time_fee, $return_time_fee ) > 0 ) {
 				$exchange_rate ??= GLC_Exchange_Rates::current();
@@ -359,14 +360,13 @@ class GLC_Rental {
 				}
 				unset( $fee );
 			}
+			$currency_data['exchange_rate'] = $exchange_rate;
 		}
 		$rental     = (float) $base['total'];
 		$total      = round( $rental + $pickup_fee + $return_fee + $pickup_time_fee + $return_time_fee, 2 );
 		$prepayment = round( $total * ( (float) GLC_Settings::get( 'prepayment_percent', 10 ) / 100 ), 2 );
 
 		return array_merge( $base, [
-			'exchange_rate'   => $exchange_rate,
-			'usd_fees'        => $usd_fees,
 			'rental_total'    => $rental,
 			'pickup'          => $pickup,
 			'pickup_label'    => self::location_label( $pickup ),
@@ -382,7 +382,7 @@ class GLC_Rental {
 			'total'           => $total,
 			'prepayment'      => $prepayment,
 			'balance'         => round( $total - $prepayment, 2 ),
-		] );
+		], $currency_data );
 	}
 
 	/** The early/late charge for one handover: 0.0 inside the hours, null when it cannot be known. */

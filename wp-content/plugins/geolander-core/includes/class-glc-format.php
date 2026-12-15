@@ -46,6 +46,7 @@ class GLC_Format {
 	/** Explicit source currency, otherwise the canonical rental denomination. */
 	private static function symbol( ?string $currency = null ): string {
 		$currency ??= class_exists( 'GLC_Currency' ) ? GLC_Currency::base() : ( class_exists( 'GLC_Settings' ) ? GLC_Settings::get( 'payment_currency', 'USD' ) : 'USD' );
+		$currency = $currency ?: 'USD';
 		return [ 'USD' => '$', 'EUR' => '€', 'GEL' => '₾', 'GBP' => '£' ][ $currency ] ?? $currency;
 	}
 
